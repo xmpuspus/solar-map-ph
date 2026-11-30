@@ -4,11 +4,11 @@
 // large GeoJSON is read here only to count features and is never shipped to the
 // client.
 import { readFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
+import { join } from "node:path";
 import regionsCfg from "./regions.json";
 
 function readJson(rel: string): any {
-  const path = fileURLToPath(new URL(`../../public/data/${rel}`, import.meta.url));
+  const path = join("public", "data", rel);
   return JSON.parse(readFileSync(path, "utf-8"));
 }
 
@@ -26,10 +26,6 @@ export const perBuildingPolygons: number = (perBuilding.features ?? []).length;
 
 // Survey vintage and coverage, so no page has to hardcode "Greater Metro Manila"
 // or a citation quarter that goes stale the moment the pipeline runs again.
-// regions.json is bundled, not read from disk: an fs read next to this module
-// resolves into dist/chunks/ during the SSR build and the static-route step
-// fails with ENOENT. The public/data reads above are fine because that path is
-// outside the bundle.
 const summary = readJson("solar_map_ph_summary_2026Q2.json");
 const regions: { regions?: Array<{ display_name: string }> } = regionsCfg;
 

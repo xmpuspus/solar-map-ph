@@ -29,7 +29,6 @@ import { clientTariff } from "../data/tariff";
     <div class="relative">
       <input
         id="roof-address"
-        name="address"
         type="text"
         required
         placeholder="Start typing, then pick from the list"
@@ -54,14 +53,13 @@ import { clientTariff } from "../data/tariff";
       <button type="button" data-fill="Antipolo, Rizal" class="px-2.5 py-1.5 border border-ink-300/60 rounded-full text-ink-700 hover:bg-paper-alt hover:text-ink-900 font-mono">Antipolo</button>
       <button type="button" data-fill="Bacoor, Cavite" class="px-2.5 py-1.5 border border-ink-300/60 rounded-full text-ink-700 hover:bg-paper-alt hover:text-ink-900 font-mono">Bacoor</button>
     </div>
-    <p class="text-xs text-ink-500 max-w-2xl">We'll tell you whether you can install solar on your roof, what it would save you, and what your block's grid saturation means for approval. Address is not stored.</p>
+    <p class="text-xs text-ink-500 max-w-2xl">Photon receives search text as you type. Nominatim may receive it on submit. The outline and imagery services receive location coordinates. Your bill and household size stay in this browser.</p>
   </div>
   <div class="grid gap-2 md:grid-cols-2">
     <div class="grid gap-1.5">
       <label class="text-sm text-ink-700" for="roof-bill">Monthly Meralco bill (₱)</label>
       <input
         id="roof-bill"
-        name="bill"
         type="number"
         min="500"
         max="100000"
@@ -75,7 +73,6 @@ import { clientTariff } from "../data/tariff";
       <label class="text-sm text-ink-700" for="roof-residents">Household size (sets your usage benchmark)</label>
       <select
         id="roof-residents"
-        name="residents"
         class="w-full border border-ink-300 rounded-md px-3 py-2 text-sm bg-surface"
       >
         <option value="1">1 person</option>
@@ -89,7 +86,7 @@ import { clientTariff } from "../data/tariff";
   </div>
   <div class="flex flex-wrap items-center gap-x-4 gap-y-2 justify-between">
     <div class="flex items-center gap-3">
-      <button type="submit" id="roof-submit" class="btn">Can I install solar? &rarr;</button>
+      <button type="submit" id="roof-submit" disabled class="btn">Can I install solar? &rarr;</button>
       <button type="button" id="roof-geo" class="inline-flex items-center gap-1.5 min-h-[44px] text-xs font-mono uppercase tracking-wider text-accent-steel hover:text-ink-900 no-underline">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="10" r="3"/><path d="M12 2a8 8 0 0 0-8 8c0 5.25 8 12 8 12s8-6.75 8-12a8 8 0 0 0-8-8z"/></svg>
         use my location
@@ -97,6 +94,8 @@ import { clientTariff } from "../data/tariff";
     </div>
     <span id="roof-status" role="status" aria-live="polite" class="text-sm text-ink-500"></span>
   </div>
+  <a href="/me/" class="text-sm text-accent-steel">Use the city calculator with your own roof area instead</a>
+  <noscript>Enable JavaScript to look up a roof.</noscript>
 </form>
 
 <div id="roof-results" class="hidden max-w-5xl mx-auto px-6 mt-10"></div>
@@ -211,11 +210,11 @@ import { clientTariff } from "../data/tariff";
   async function photonSearch(q: string, limit = 8): Promise<any[]> {
     const url = `https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&limit=${limit}&lang=en&lat=${PHOTON_BIAS_LAT}&lon=${PHOTON_BIAS_LON}`;
     const r = await fetchResilient(url, {}, "address search", 2, 10000);
-    if (!r.ok) return [];
+    if (!r.ok) throw new ServiceError("address search");
     try {
       const d = await r.json();
       return (d.features || []).filter((f: any) =>
-        f.properties?.countrycode === "PH" || f.properties?.country === "Philippines"
+        f.properties?.countrycode?.toUpperCase() === "PH" || f.properties?.country === "Philippines"
       );
     } catch {
       return [];
@@ -249,6 +248,7 @@ import { clientTariff } from "../data/tariff";
         features = await photonSearch(variant, 5);
       } catch {
         serviceFailed = true;
+        break;
       }
       const f = features[0];
       if (f?.geometry?.coordinates) {
@@ -262,12 +262,10 @@ import { clientTariff } from "../data/tariff";
     try {
       const url = `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(q)}&format=json&countrycodes=ph&limit=1&accept-language=en`;
       const r = await fetchWithTimeout(url, {}, 12000);
-      if (r.status === 429 || r.status >= 500) throw new ServiceError("geocoder");
-      if (r.ok) {
-        const arr = await r.json();
-        if (arr.length) {
-          return { lat: parseFloat(arr[0].lat), lon: parseFloat(arr[0].lon), display_name: arr[0].display_name };
-        }
+      if (!r.ok) throw new ServiceError("geocoder");
+      const arr = await r.json();
+      if (arr.length) {
+        return { lat: parseFloat(arr[0].lat), lon: parseFloat(arr[0].lon), display_name: arr[0].display_name };
       }
     } catch (e) {
       if (e instanceof ServiceError) throw e;
@@ -287,8 +285,9 @@ import { clientTariff } from "../data/tariff";
       body: "data=" + encodeURIComponent(query),
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
     }, "building service", 2, 18000);
-    if (!r.ok) return [];
+    if (!r.ok) throw new ServiceError("building service");
     const data = await r.json();
+    if (data.remark || !Array.isArray(data.elements)) throw new ServiceError("building service");
     const out: Building[] = [];
     for (const el of data.elements || []) {
       let coords: number[][] | null = null;
@@ -993,6 +992,7 @@ import { clientTariff } from "../data/tariff";
     status.textContent = "";
     render({
       address: geo.display_name,
+      shareAddress: opts.presetGeo ? null : opts.address,
       lat: geo.lat,
       lon: geo.lon,
       building,
@@ -1119,7 +1119,7 @@ import { clientTariff } from "../data/tariff";
 
     root.innerHTML = `
       <div class="flex flex-wrap gap-2 mb-4 justify-end print:hidden">
-        <button id="roof-copy" type="button" class="inline-flex items-center gap-1.5 text-xs font-mono uppercase tracking-wider border border-ink-300 px-3 min-h-[40px] hover:bg-paper-alt text-ink-700">copy link to this result</button>
+        ${r.shareAddress ? `<button id="roof-copy" type="button" class="inline-flex items-center gap-1.5 text-xs font-mono uppercase tracking-wider border border-ink-300 px-3 min-h-[40px] hover:bg-paper-alt text-ink-700">copy link including this address</button>` : ""}
         <button id="roof-print" type="button" class="inline-flex items-center gap-1.5 text-xs font-mono uppercase tracking-wider border border-ink-300 px-3 min-h-[40px] hover:bg-paper-alt text-ink-700">print / save pdf</button>
       </div>
       ${verdictHtml}
@@ -1138,7 +1138,7 @@ import { clientTariff } from "../data/tariff";
               your roof · Esri World Imagery
             </div>
           </div>
-          <p class="text-xs text-ink-500 px-3 py-2 leading-relaxed">${r.address}</p>
+          <p class="text-xs text-ink-500 px-3 py-2 leading-relaxed">${escapeHtml(r.address)}</p>
         </div>
 
         <div class="flex flex-col gap-3">
@@ -1277,16 +1277,16 @@ import { clientTariff } from "../data/tariff";
       </details>
     `;
 
-    // Wire result actions (share link + print). The URL carries ?address= so a
-    // copied link reproduces this result for whoever opens it.
     document.getElementById("roof-copy")?.addEventListener("click", async (e) => {
       const btn = e.currentTarget as HTMLButtonElement;
       const orig = btn.textContent;
       try {
-        await navigator.clipboard.writeText(location.href);
+        const share = new URL(location.pathname, location.origin);
+        share.hash = new URLSearchParams({ address: r.shareAddress }).toString();
+        await navigator.clipboard.writeText(share.href);
         btn.textContent = "copied!";
       } catch {
-        btn.textContent = "copy failed, use the address bar";
+        btn.textContent = "copy failed; try again";
       }
       setTimeout(() => { btn.textContent = orig; }, 1800);
     });
@@ -1368,7 +1368,7 @@ import { clientTariff } from "../data/tariff";
       // surface a "service busy" message there if it's actually down.
       features = [];
     }
-    if (q !== acLastQuery) return;   // stale
+    if (q !== acLastQuery || q !== addrInput.value.trim()) return;   // stale
     acSuggestions = features.map(photonFeatureToLabel).filter((s) => s.label || s.sub);
     acActiveIdx = -1;
     renderSuggestions();
@@ -1379,6 +1379,7 @@ import { clientTariff } from "../data/tariff";
     const q = addrInput.value.trim();
     if (acTimer) clearTimeout(acTimer);
     if (q.length < 3) {
+      acLastQuery = "";
       acSuggestions = [];
       renderSuggestions();
       return;
@@ -1414,16 +1415,16 @@ import { clientTariff } from "../data/tariff";
     }
   });
 
-  // Sample-address chips: one click fills the input AND triggers autocomplete
-  // so the user can refine immediately. If they hit submit without picking, the
-  // chip text itself is geocodable via the fallback path.
+  // Selecting a sample only fills the form. Submit performs the lookup.
   document.querySelectorAll<HTMLButtonElement>("button[data-fill]").forEach((btn) => {
     btn.addEventListener("click", () => {
       addrInput.value = btn.dataset.fill!;
       addrInput.focus();
       acPicked = null;
+      if (acTimer) clearTimeout(acTimer);
       acLastQuery = "";
-      refreshSuggestions(addrInput.value);
+      acSuggestions = [];
+      renderSuggestions();
     });
   });
 
@@ -1434,6 +1435,9 @@ import { clientTariff } from "../data/tariff";
   async function submitLookup(opts: { address: string; bill: number; residents: string; presetGeo?: LatLon }) {
     if (isRunning) return;
     isRunning = true;
+    const results = document.getElementById("roof-results")!;
+    results.replaceChildren();
+    results.classList.add("hidden");
     const submitBtn = document.getElementById("roof-submit") as HTMLButtonElement | null;
     const geoBtn = document.getElementById("roof-geo") as HTMLButtonElement | null;
     const status = document.getElementById("roof-status")!;
@@ -1444,7 +1448,9 @@ import { clientTariff } from "../data/tariff";
       await run(opts);
     } catch (err) {
       status.textContent = (err instanceof ServiceError)
-        ? "The address service is busy right now. Wait a few seconds and try again."
+        ? (err.service === "building service"
+          ? "The building outline service is unavailable. Try again later or use the city calculator below."
+          : "The address search is unavailable. Try again later or use the city calculator below.")
         : "Something went wrong. Try again, or pick a sample address.";
     } finally {
       isRunning = false;
@@ -1462,17 +1468,8 @@ import { clientTariff } from "../data/tariff";
 
   document.getElementById("roof-form")!.addEventListener("submit", async (e) => {
     e.preventDefault();
-    const form = e.currentTarget as HTMLFormElement;
-    const data = new FormData(form);
-    const address = String(data.get("address") || "").trim();
-    const bill = parseFloat(String(data.get("bill") || "8000"));
-    const residents = String(data.get("residents") || "4");
-    if (!address) return;
-    // Make the result shareable: round-trip the address through the URL so a
-    // copied link reproduces this lookup for whoever opens it.
-    try { history.replaceState(null, "", `?address=${encodeURIComponent(address)}`); } catch {}
-    // If the user picked a suggestion, run() uses the lat/lon directly.
-    await submitLookup({ address, bill, residents });
+    const address = addrInput.value.trim();
+    if (address) await submitLookup({ address, bill: currentBill(), residents: currentResidents() });
   });
 
   // "Use my location": skip typing and geocoding entirely.
@@ -1485,7 +1482,6 @@ import { clientTariff } from "../data/tariff";
     status.textContent = "Getting your location…";
     navigator.geolocation.getCurrentPosition(
       (pos) => {
-        try { history.replaceState(null, "", location.pathname); } catch {}
         submitLookup({
           address: "Your location",
           bill: currentBill(),
@@ -1498,14 +1494,17 @@ import { clientTariff } from "../data/tariff";
     );
   });
 
-  // Pre-fill AND auto-run from a shared link (/?address=...): the recipient sees
-  // the result immediately instead of a blank form.
-  const presetParams = new URLSearchParams(location.search);
-  const presetAddress = presetParams.get("address");
-  if (presetAddress) {
-    addrInput.value = presetAddress;
-    submitLookup({ address: presetAddress, bill: currentBill(), residents: currentResidents() });
+  // Accept legacy links. Prefill only, so opening a link does not contact a geocoder.
+  const incoming = new URL(location.href);
+  const fragment = new URLSearchParams(incoming.hash.slice(1));
+  const sharedAddress = fragment.get("address") || incoming.searchParams.get("address");
+  if (sharedAddress) {
+    addrInput.value = sharedAddress;
+    incoming.searchParams.delete("address");
+    if (fragment.has("address")) incoming.hash = "";
+    history.replaceState(null, "", incoming);
   }
+  (document.getElementById("roof-submit") as HTMLButtonElement).disabled = false;
 </script>
 
 <style is:global>

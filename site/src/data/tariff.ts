@@ -3,7 +3,6 @@
 // it was read travel together, so prose can never claim "current" about a value
 // nobody has refreshed. Update public/data/tariff.json, not this file.
 import { readFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
 
 type RateBlock = {
   php_per_kwh: number;
@@ -44,8 +43,7 @@ type NetMeteringBlock = {
   source_note: string;
 };
 
-const path = fileURLToPath(new URL("../../public/data/tariff.json", import.meta.url));
-const raw = JSON.parse(readFileSync(path, "utf-8"));
+const raw = JSON.parse(readFileSync("public/data/tariff.json", "utf-8"));
 
 // This file gets hand-edited every month when Meralco posts a new advisory, and
 // a typo in it reaches a public payback calculator. A quoted number or a missing
