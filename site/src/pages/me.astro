@@ -5,9 +5,9 @@ import { electricityRate, pvYield, monthLabel } from "../data/tariff";
 ---
 <Base title="quick estimate · SolarMap.PH" pathname="/me">
   <section class="max-w-2xl mx-auto px-6 pt-12 pb-2">
-    <h1 class="text-3xl md:text-4xl mb-4 leading-tight">How long until rooftop solar pays for itself in your city?</h1>
+    <h1 class="text-3xl md:text-4xl mb-4 leading-tight">What could rooftop solar offset in your city?</h1>
     <p class="text-ink-700 leading-relaxed">
-      Three inputs, one number out. The math uses a PVGIS-derived Philippine yield baseline
+      Estimate a theoretical annual bill reduction ceiling with no export income. The math uses a PVGIS-derived Philippine yield baseline
       (~{pvYield.kwh_per_kwp_per_year} kWh/kWp/yr) and the Meralco residential rate of
       ₱{electricityRate.php_per_kwh.toFixed(4)}/kWh as of {monthLabel(electricityRate.as_of)}
       (<a href={electricityRate.source_url} rel="noopener" class="no-underline text-accent-steel">source</a>).

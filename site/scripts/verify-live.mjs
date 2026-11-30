@@ -86,10 +86,9 @@ const b = await chromium.launch();
   // The application-packet panel sits in a collapsed <details>, and innerText
   // skips collapsed subtrees. textContent sees it.
   const raw = await p.locator("#roof-results").textContent();
-  check("results price", t.includes("at ₱" + rate.php_per_kwh.toFixed(2) + "/kWh"));
   check("results cite current month and range", t.includes(month + " Meralco residential rate of ₱" + rate.php_per_kwh.toFixed(4) + "/kWh") && /₱55,000 to ₱75,000 market/.test(t));
   check("packet says 10 working days", /10 working days/.test(raw ?? ""));
-  check("payback is a real number", /\d+\.\d/.test(/payback\s*\n\s*([\d.]+)/i.exec(t)?.[1] ?? ""), (/payback\s*\n\s*([\d.]+)/i.exec(t) ?? [])[1]);
+  check("bounded no-export scenario", /No-export annual bill reduction ceiling: ₱[\d,]+/i.test(t));
   check("no NaN in results", !/NaN/.test(t));
   await p.screenshot({ path: "../docs/screenshots/qa-2026-08/live-results-dark.png", fullPage: false });
   await ctx.close();
