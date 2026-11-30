@@ -251,19 +251,18 @@ import { clientTariff } from "../data/tariff";
     return null;
   }
 
-  async function fetchBuildings(lat: number, lon: number, radius = 80): Promise<Building[]> {
-    const query = `[out:json][timeout:25];(way["building"](around:${radius},${lat},${lon});relation["building"](around:${radius},${lat},${lon}););out geom;`;
-    const url = `https://overpass-api.de/api/interpreter`;
-    // Overpass is the flakiest dependency under load; bound it with a client
-    // timeout + retry and surface a "busy" signal rather than hanging 25s.
-    const r = await fetchResilient(url, {
+  async function fetchBuildings(lat: number, lon: number, radius: number, signal: AbortSignal): Promise<Building[]> {
+    const query = `[out:json][timeout:8];(way["building"](around:${radius},${lat},${lon});relation["building"](around:${radius},${lat},${lon}););out geom;`;
+    const data = await fetch("https://overpass-api.de/api/interpreter", {
       method: "POST",
       body: "data=" + encodeURIComponent(query),
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
-    }, "building service", 2, 18000);
-    if (!r.ok) throw new ServiceError("building service");
-    const data = await r.json();
-    if (data.remark || !Array.isArray(data.elements)) throw new ServiceError("building service");
+      signal,
+    }).then(response => {
+      if (!response.ok) throw new ServiceError("building service");
+      return response.json();
+    }).catch(() => { throw new ServiceError("building service"); });
+    if (data?.remark || !Array.isArray(data?.elements)) throw new ServiceError("building service");
     const out: Building[] = [];
     for (const el of data.elements || []) {
       let coords: number[][] | null = null;
@@ -838,10 +837,12 @@ import { clientTariff } from "../data/tariff";
       return;
     }
     status.textContent = "Looking for your building from OpenStreetMap...";
-    const buildings = await fetchBuildings(geo.lat, geo.lon, 80);
+    // Both radii share one 20-second deadline, including response body reads.
+    const outlineDeadline = AbortSignal.timeout(20_000);
+    const buildings = await fetchBuildings(geo.lat, geo.lon, 80, outlineDeadline);
     if (!buildings.length) {
       // Try wider radius
-      const wider = await fetchBuildings(geo.lat, geo.lon, 200);
+      const wider = await fetchBuildings(geo.lat, geo.lon, 200, outlineDeadline);
       if (!wider.length) {
         status.textContent = "No building footprints near that address in OSM. Tip: try a more specific street name or a nearby landmark.";
         return;
