@@ -23,12 +23,15 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: "22"
+          node-version: "24"
           cache: pnpm
           cache-dependency-path: site/pnpm-lock.yaml
 
       - name: Install
         run: pnpm install --frozen-lockfile
+
+      - name: Check no-export bill ceiling
+        run: node --test tests/no-export.test.mjs
 
       - name: Type-check
         run: pnpm typecheck

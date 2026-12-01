@@ -1,13 +1,15 @@
 import { defineConfig } from "astro/config";
-import tailwind from "@astrojs/tailwind";
+import tailwindcss from "tailwindcss";
+import autoprefixer from "autoprefixer";
 import mdx from "@astrojs/mdx";
 import sitemap from "@astrojs/sitemap";
 
 export default defineConfig({
   site: "https://solarmap.ph",
-  integrations: [tailwind(), mdx(), sitemap()],
+  integrations: [mdx(), sitemap()],
   output: "static",
   vite: {
+    css: { postcss: { plugins: [tailwindcss(), autoprefixer()] } },
     ssr: {
       noExternal: ["maplibre-gl"],
     },

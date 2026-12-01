@@ -1,8 +1,11 @@
 // Post-deploy verification against the live alias. Every assertion is a claim
 // this branch changed, so a stale cached deploy fails loudly instead of
 // returning a green 200 with old content.
+import { readFileSync } from "node:fs";
 import { chromium } from "playwright";
 
+const { electricity_rate: rate } = JSON.parse(readFileSync(new URL("../public/data/tariff.json", import.meta.url), "utf8"));
+const month = new Intl.DateTimeFormat("en", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(rate.as_of + "-01T00:00:00Z"));
 const BASE = process.argv[2] ?? "https://solarmap.ph";
 const results = [];
 const check = (name, ok, detail = "") => {
@@ -21,8 +24,8 @@ const b = await chromium.launch();
   const res = await p.goto(BASE + "/", { waitUntil: "networkidle", timeout: 60000 });
   check("homepage 200", res?.status() === 200, `status=${res?.status()}`);
   const body = await p.locator("body").innerText();
-  check("rate 14.8261 in prose", body.includes("14.8261"));
-  check("as-of July 2026", /July 2026 Meralco residential rate/.test(body));
+  check("current rate in prose", body.includes(rate.php_per_kwh.toFixed(4)));
+  check("current tariff month", body.includes(month + " Meralco residential rate"));
   check("10-working-day decision", body.includes("10-working-day"));
   check("no stale 12.50", !body.includes("12.50"));
   check("deliverables strip", body.includes("satellite view") && body.includes("neighbors"));
@@ -83,10 +86,9 @@ const b = await chromium.launch();
   // The application-packet panel sits in a collapsed <details>, and innerText
   // skips collapsed subtrees. textContent sees it.
   const raw = await p.locator("#roof-results").textContent();
-  check("results price at 14.83", /at ₱14\.83\/kWh/.test(t));
-  check("results cite July 2026 + range", /July 2026 Meralco residential rate of ₱14\.8261\/kWh/.test(t) && /₱55,000 to ₱75,000 market/.test(t));
+  check("results cite current month and range", t.includes(month + " Meralco residential rate of ₱" + rate.php_per_kwh.toFixed(4) + "/kWh") && /₱55,000 to ₱75,000 market/.test(t));
   check("packet says 10 working days", /10 working days/.test(raw ?? ""));
-  check("payback is a real number", /\d+\.\d/.test(/payback\s*\n\s*([\d.]+)/i.exec(t)?.[1] ?? ""), (/payback\s*\n\s*([\d.]+)/i.exec(t) ?? [])[1]);
+  check("bounded no-export scenario", /No-export annual bill reduction ceiling: ₱[\d,]+/i.test(t));
   check("no NaN in results", !/NaN/.test(t));
   await p.screenshot({ path: "../docs/screenshots/qa-2026-08/live-results-dark.png", fullPage: false });
   await ctx.close();
@@ -121,7 +123,7 @@ const b = await chromium.launch();
   check("safety names the April 2026 cut", /April 2026 DOE circular cut the window/.test(body));
   const r = await p.request.get(BASE + "/data/tariff.json");
   const j = await r.json();
-  check("public tariff.json serves 14.8261", j.electricity_rate?.php_per_kwh === 14.8261, `as_of=${j.electricity_rate?.as_of}`);
+  check("public tariff.json matches committed rate and month", j.electricity_rate?.php_per_kwh === rate.php_per_kwh && j.electricity_rate?.as_of === rate.as_of, `as_of=${j.electricity_rate?.as_of}`);
   await ctx.close();
 }
 

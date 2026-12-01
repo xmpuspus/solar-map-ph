@@ -66,17 +66,16 @@ import Base from "../layouts/Base.astro";
 
     <h2 class="text-xl mt-8 mb-3 text-ink-900">What the homeowner roof-lookup tool sees</h2>
     <p class="text-base text-ink-700 leading-relaxed mb-3">
-      The roof-lookup tool runs entirely in your browser. No server operated by SolarMap.PH stores your address, your roof outline, or the payback figures shown to you. However, the address you type is queried against third-party geocoders to find your building footprint and a satellite image of your roof:
+      The roof lookup runs in your browser. Your bill and calculated annual ceiling stay there. Location searches use these services.
     </p>
     <ul class="list-disc list-outside ml-5 text-ink-700 leading-relaxed space-y-1">
-      <li><a href="https://photon.komoot.io" class="text-accent-steel no-underline">Photon / Komoot</a> (geocoding lookup, autocomplete).</li>
-      <li><a href="https://nominatim.openstreetmap.org" class="text-accent-steel no-underline">Nominatim / OpenStreetMap</a> (fallback geocoding).</li>
-      <li><a href="https://overpass-api.de" class="text-accent-steel no-underline">Overpass API</a> (building outline lookup).</li>
-      <li><a href="https://server.arcgisonline.com" class="text-accent-steel no-underline">Esri World Imagery</a> (the satellite picture rendered for your roof).</li>
-      <li><a href="https://re.jrc.ec.europa.eu/pvg_tools/en/" class="text-accent-steel no-underline">PVGIS</a> (European Commission JRC, solar irradiance lookup).</li>
+      <li><a href="https://photon.komoot.io" class="text-accent-steel no-underline">Photon / Komoot</a> receives search text for autocomplete and submitted lookups.</li>
+      <li><a href="https://nominatim.openstreetmap.org" class="text-accent-steel no-underline">Nominatim / OpenStreetMap</a> receives submitted search text if Photon cannot find a match.</li>
+      <li><a href="https://overpass-api.de" class="text-accent-steel no-underline">Overpass API</a> receives latitude, longitude and a search radius.</li>
+      <li><a href="https://server.arcgisonline.com" class="text-accent-steel no-underline">Esri World Imagery</a> receives geographic bounds to render satellite imagery.</li>
     </ul>
     <p class="text-base text-ink-700 leading-relaxed mt-3">
-      These services see the address you type. Each has its own privacy policy. If you would prefer to inspect your roof manually without external queries, the README explains how to look up the OSM building id offline and render the Esri tile via a different client. The tool's <code class="text-sm">vercel.json</code> Content Security Policy explicitly enumerates these endpoints; nothing else is reachable from the browser.
+      Solar yield uses a bundled PVGIS-derived baseline. The lookup sends no request to PVGIS. Copying an address link includes the search text in its fragment, visible to anyone you send it to. Opening it fills the form. The recipient chooses whether to submit.
     </p>
 
     <h2 class="text-xl mt-8 mb-3 text-ink-900">Telemetry, cookies, analytics</h2>

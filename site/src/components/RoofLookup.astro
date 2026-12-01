@@ -29,7 +29,6 @@ import { clientTariff } from "../data/tariff";
     <div class="relative">
       <input
         id="roof-address"
-        name="address"
         type="text"
         required
         placeholder="Start typing, then pick from the list"
@@ -54,14 +53,14 @@ import { clientTariff } from "../data/tariff";
       <button type="button" data-fill="Antipolo, Rizal" class="px-2.5 py-1.5 border border-ink-300/60 rounded-full text-ink-700 hover:bg-paper-alt hover:text-ink-900 font-mono">Antipolo</button>
       <button type="button" data-fill="Bacoor, Cavite" class="px-2.5 py-1.5 border border-ink-300/60 rounded-full text-ink-700 hover:bg-paper-alt hover:text-ink-900 font-mono">Bacoor</button>
     </div>
-    <p class="text-xs text-ink-500 max-w-2xl">We'll tell you whether you can install solar on your roof, what it would save you, and what your block's grid saturation means for approval. Address is not stored.</p>
+    <p class="text-xs text-ink-500 max-w-2xl">Photon receives search text as you type. Nominatim may receive it on submit. The outline and imagery services receive location coordinates. Your bill stays in this browser.</p>
   </div>
   <div class="grid gap-2 md:grid-cols-2">
     <div class="grid gap-1.5">
       <label class="text-sm text-ink-700" for="roof-bill">Monthly Meralco bill (₱)</label>
       <input
         id="roof-bill"
-        name="bill"
+        required
         type="number"
         min="500"
         max="100000"
@@ -69,27 +68,12 @@ import { clientTariff } from "../data/tariff";
         step="100"
         class="w-full border border-ink-300 rounded-md px-3 py-2 text-sm bg-surface font-mono tabular-nums"
       />
-      <p class="text-xs text-ink-500">Your average monthly bill. Edit it so the payback is yours, not a stranger's.</p>
-    </div>
-    <div class="grid gap-1.5">
-      <label class="text-sm text-ink-700" for="roof-residents">Household size (sets your usage benchmark)</label>
-      <select
-        id="roof-residents"
-        name="residents"
-        class="w-full border border-ink-300 rounded-md px-3 py-2 text-sm bg-surface"
-      >
-        <option value="1">1 person</option>
-        <option value="2">2 people</option>
-        <option value="3">3 people</option>
-        <option value="4" selected>4 people</option>
-        <option value="5">5 people</option>
-        <option value="6">6+ people</option>
-      </select>
+      <p class="text-xs text-ink-500">Enter an average month to set the annual spending limit.</p>
     </div>
   </div>
   <div class="flex flex-wrap items-center gap-x-4 gap-y-2 justify-between">
     <div class="flex items-center gap-3">
-      <button type="submit" id="roof-submit" class="btn">Can I install solar? &rarr;</button>
+      <button type="submit" id="roof-submit" disabled class="btn">Can I install solar? &rarr;</button>
       <button type="button" id="roof-geo" class="inline-flex items-center gap-1.5 min-h-[44px] text-xs font-mono uppercase tracking-wider text-accent-steel hover:text-ink-900 no-underline">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="10" r="3"/><path d="M12 2a8 8 0 0 0-8 8c0 5.25 8 12 8 12s8-6.75 8-12a8 8 0 0 0-8-8z"/></svg>
         use my location
@@ -97,11 +81,14 @@ import { clientTariff } from "../data/tariff";
     </div>
     <span id="roof-status" role="status" aria-live="polite" class="text-sm text-ink-500"></span>
   </div>
+  <a href="/me/" class="text-sm text-accent-steel">Use the city calculator with your own roof area instead</a>
+  <noscript>Enable JavaScript to look up a roof.</noscript>
 </form>
 
 <div id="roof-results" class="hidden max-w-5xl mx-auto px-6 mt-10"></div>
 
 <script>
+  import { noExportSummary } from "../data/no-export";
   import area from "@turf/area";
   import centroid from "@turf/centroid";
   import distance from "@turf/distance";
@@ -152,20 +139,8 @@ import { clientTariff } from "../data/tariff";
   const NET_METERING_CAP_KW = TARIFF.netMeteringCapKw;
   const DU_DECISION_DAYS = TARIFF.duDecisionWorkingDays;
   const KWP_PER_M2 = 0.15;
-  const SYSTEM_LIFETIME_YEARS = 25;
-  const DEGRADATION_PER_YEAR = 0.005;
-  const PH_KWH_PER_KWP_PER_YEAR = TARIFF.yieldKwhPerKwpPerYear;
 
-  // Typical Meralco residential consumption per household size (kWh/month).
-  // Source: DOE/Meralco aggregate disclosures and ICSC household surveys.
-  const TYPICAL_KWH_BY_RESIDENTS: Record<string, [number, number]> = {
-    "1": [80, 180],
-    "2": [120, 280],
-    "3": [180, 380],
-    "4": [240, 480],
-    "5": [300, 580],
-    "6": [380, 700],
-  };
+  const PH_KWH_PER_KWP_PER_YEAR = TARIFF.yieldKwhPerKwpPerYear;
 
   // Photon's lat/lon proximity bias weights NCR results higher even for ambiguous
   // strings (e.g., "Madison Park" no longer prefers a US suburb).
@@ -211,11 +186,11 @@ import { clientTariff } from "../data/tariff";
   async function photonSearch(q: string, limit = 8): Promise<any[]> {
     const url = `https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&limit=${limit}&lang=en&lat=${PHOTON_BIAS_LAT}&lon=${PHOTON_BIAS_LON}`;
     const r = await fetchResilient(url, {}, "address search", 2, 10000);
-    if (!r.ok) return [];
+    if (!r.ok) throw new ServiceError("address search");
     try {
       const d = await r.json();
       return (d.features || []).filter((f: any) =>
-        f.properties?.countrycode === "PH" || f.properties?.country === "Philippines"
+        f.properties?.countrycode?.toUpperCase() === "PH" || f.properties?.country === "Philippines"
       );
     } catch {
       return [];
@@ -249,6 +224,7 @@ import { clientTariff } from "../data/tariff";
         features = await photonSearch(variant, 5);
       } catch {
         serviceFailed = true;
+        break;
       }
       const f = features[0];
       if (f?.geometry?.coordinates) {
@@ -262,12 +238,10 @@ import { clientTariff } from "../data/tariff";
     try {
       const url = `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(q)}&format=json&countrycodes=ph&limit=1&accept-language=en`;
       const r = await fetchWithTimeout(url, {}, 12000);
-      if (r.status === 429 || r.status >= 500) throw new ServiceError("geocoder");
-      if (r.ok) {
-        const arr = await r.json();
-        if (arr.length) {
-          return { lat: parseFloat(arr[0].lat), lon: parseFloat(arr[0].lon), display_name: arr[0].display_name };
-        }
+      if (!r.ok) throw new ServiceError("geocoder");
+      const arr = await r.json();
+      if (arr.length) {
+        return { lat: parseFloat(arr[0].lat), lon: parseFloat(arr[0].lon), display_name: arr[0].display_name };
       }
     } catch (e) {
       if (e instanceof ServiceError) throw e;
@@ -277,18 +251,18 @@ import { clientTariff } from "../data/tariff";
     return null;
   }
 
-  async function fetchBuildings(lat: number, lon: number, radius = 80): Promise<Building[]> {
-    const query = `[out:json][timeout:25];(way["building"](around:${radius},${lat},${lon});relation["building"](around:${radius},${lat},${lon}););out geom;`;
-    const url = `https://overpass-api.de/api/interpreter`;
-    // Overpass is the flakiest dependency under load; bound it with a client
-    // timeout + retry and surface a "busy" signal rather than hanging 25s.
-    const r = await fetchResilient(url, {
+  async function fetchBuildings(lat: number, lon: number, radius: number, signal: AbortSignal): Promise<Building[]> {
+    const query = `[out:json][timeout:8];(way["building"](around:${radius},${lat},${lon});relation["building"](around:${radius},${lat},${lon}););out geom;`;
+    const data = await fetch("https://overpass-api.de/api/interpreter", {
       method: "POST",
       body: "data=" + encodeURIComponent(query),
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
-    }, "building service", 2, 18000);
-    if (!r.ok) return [];
-    const data = await r.json();
+      signal,
+    }).then(response => {
+      if (!response.ok) throw new ServiceError("building service");
+      return response.json();
+    }).catch(() => { throw new ServiceError("building service"); });
+    if (data?.remark || !Array.isArray(data?.elements)) throw new ServiceError("building service");
     const out: Building[] = [];
     for (const el of data.elements || []) {
       let coords: number[][] | null = null;
@@ -418,21 +392,6 @@ import { clientTariff } from "../data/tariff";
     return kwp * PH_KWH_PER_KWP_PER_YEAR * adjust;
   }
 
-  function paybackYears(installCost: number, annualSavings: number): number {
-    if (annualSavings <= 0) return Infinity;
-    return installCost / annualSavings;
-  }
-
-  function lifetimeNpv(annualKwh: number, ratePhpKwh: number, installCost: number): number {
-    let total = -installCost;
-    let kwh = annualKwh;
-    for (let y = 0; y < SYSTEM_LIFETIME_YEARS; y++) {
-      total += kwh * ratePhpKwh;
-      kwh *= 1 - DEGRADATION_PER_YEAR;
-    }
-    return total;
-  }
-
   function fmtCurrency(n: number, compact = false): string {
     if (compact && n >= 1_000_000) return `₱${(n / 1_000_000).toFixed(2)}M`;
     if (compact && n >= 1000) return `₱${(n / 1000).toFixed(0)}K`;
@@ -461,10 +420,10 @@ import { clientTariff } from "../data/tariff";
 
   function bandFromScore(score: number): { label: string; color: string; advice: string } {
     if (score >= 80) return { label: "excellent", color: "text-accent-steel font-semibold", advice: "Strong fit for solar. Worth getting quotes." };
-    if (score >= 65) return { label: "good", color: "text-accent-steel", advice: "Likely worth installing if you stay 5+ years." };
+    if (score >= 65) return { label: "good", color: "text-accent-steel", advice: "Check orientation, shading and daytime demand with an installer." };
     if (score >= 50) return { label: "fair", color: "text-ink-700", advice: "Possible, but check roof orientation and shading first." };
     if (score >= 35) return { label: "limited", color: "text-accent-coral-dark", advice: "Constrained by size or shading. Consider a smaller system or efficiency upgrades first." };
-    return { label: "poor fit", color: "text-accent-coral-dark font-semibold", advice: "Solar is unlikely to pay back here. Try efficiency upgrades and time-shifting first." };
+    return { label: "poor fit", color: "text-accent-coral-dark font-semibold", advice: "Ask an installer to check the usable area and shading." };
   }
 
   // Cache loaded JSON for the session so a 2nd/3rd lookup doesn't re-fetch and
@@ -713,17 +672,13 @@ import { clientTariff } from "../data/tariff";
     building: Building;
     usableRoofM2: number;
     kwp: number;
-    annualSavings: number;
-    payback: number;
     detectedSolar: any | null;
     saturation: SaturationCell | null;
     cityComposite: any | null;
   }): Verdict {
-    const { building, usableRoofM2, kwp, annualSavings, payback, detectedSolar, saturation, cityComposite } = args;
+    const { building, usableRoofM2, kwp, detectedSolar, saturation, cityComposite } = args;
 
-    const fmtPhp = (n: number) => "₱" + Math.round(n).toLocaleString();
     const fmtKwp = (n: number) => n.toFixed(1) + " kWp";
-    const fmtYrs = (n: number) => Number.isFinite(n) ? n.toFixed(1) + " years" : "n/a";
 
     // Roof area thresholds: below 25 m² usable, residential solar doesn't pay back;
     // above 500 m² building area, you're outside homeowner solar territory and need
@@ -739,7 +694,7 @@ import { clientTariff } from "../data/tariff";
         headline: "Heads up: this building already has solar.",
         subhead: `Our satellite scan found ${detectedSolar.n} panel polygon${detectedSolar.n > 1 ? "s" : ""} on this OSM building, totaling roughly ${fmtKwp(detectedSolar.kwp)} installed. Top match confidence ${(detectedSolar.confidence * 100).toFixed(0)}%.`,
         bullets: [
-          { kind: "size", text: `If this is your home, the savings estimate below is for a NEW install, not your current bill.` },
+          { kind: "size", text: `If this is your home, the roof-area scenario below assumes a new installation.` },
           { kind: "alert", text: `If this isn't yours, the satellite may be looking at a neighbor; OSM building outlines aren't always precise.` },
           { kind: "money", text: `Either way: register with Meralco's Net Metering Program if you haven't, otherwise surplus generation is wasted.` },
         ],
@@ -772,12 +727,12 @@ import { clientTariff } from "../data/tariff";
       return {
         kind: "too-small",
         tone: "stop",
-        headline: "Probably not. This roof is too small for solar to pay back.",
+        headline: "The mapped roof has limited space for panels.",
         subhead: `Only ${Math.round(usableRoofM2)} m² of usable roof. Below ~25 m², the inverter cost alone makes the math hard.`,
         bullets: [
           { kind: "size", text: `Maximum system: ${fmtKwp(kwp)} (a typical PH home is 3-8 kWp).` },
-          { kind: "money", text: `Best case: about ${fmtPhp(annualSavings)}/year saved, payback ${fmtYrs(payback)}.` },
-          { kind: "alert", text: `Energy-efficient appliances or a small battery for outage backup may have better ROI for you.` },
+          { kind: "money", text: `A smaller roof limits generation. Compare a site-specific quote with daytime electricity use.` },
+          { kind: "alert", text: `A site assessment can confirm usable roof area.` },
         ],
         nextSteps: [
           { label: "Try another address" , href: "#roof-form" },
@@ -790,11 +745,11 @@ import { clientTariff } from "../data/tariff";
       return {
         kind: "outside-franchise",
         tone: "go",
-        headline: `Yes, but you're outside Meralco's franchise.`,
-        subhead: `Solar still works at this address. The rules belong to your local electric cooperative, not Meralco. Net-metering process and rates differ.`,
+        headline: `Local tariff coverage is unverified here.`,
+        subhead: `Check the applicable rate and net-metering rules with your electricity provider.`,
         bullets: [
           { kind: "size", text: `Roof can fit a ${fmtKwp(kwp)} system on ${Math.round(usableRoofM2)} m² of usable roof.` },
-          { kind: "money", text: `At Meralco-equivalent rates: ~${fmtPhp(annualSavings)}/year saved, payback ${fmtYrs(payback)}. Local rates are likely lower; payback may take longer.` },
+          { kind: "money", text: `Check your local tariff before estimating bill reductions.` },
           { kind: "neighborhood", text: `Confirm net-metering rules with your local coop before signing with an installer.` },
         ],
         nextSteps: [
@@ -805,7 +760,7 @@ import { clientTariff } from "../data/tariff";
 
     // 5-7) Tier-based variants for franchise-area roofs that pass the size gate.
     const tier = saturation?.tier ?? "early";
-    const moneyText = `Save ~${fmtPhp(annualSavings)}/year, payback in ${fmtYrs(payback)} (${fmtKwp(kwp)} system).`;
+    const moneyText = "Ask your installer to compare hourly generation with your daytime electricity use.";
     const sizeText = `${Math.round(usableRoofM2)} m² of usable roof, fits ${fmtKwp(kwp)}.`;
 
     if (tier === "saturated") {
@@ -834,7 +789,7 @@ import { clientTariff } from "../data/tariff";
       return {
         kind: "yes-normal",
         tone: "go",
-        headline: `Yes. About ${fmtPhp(annualSavings)}/year saved, payback in ${fmtYrs(payback)}.`,
+        headline: `This roof may have room for solar.`,
         subhead: `Your block is in the growing-adoption zone. Engineering review will look closely at your inverter datasheet and net-metering paperwork, but approval is normal.`,
         bullets: [
           { kind: "size", text: sizeText },
@@ -853,7 +808,7 @@ import { clientTariff } from "../data/tariff";
       kind: "yes-pioneer",
       tone: "go",
       headline: `Yes, and you'd be one of the first in your block.`,
-      subhead: `About ${fmtPhp(annualSavings)}/year saved, payback in ${fmtYrs(payback)}. Plenty of headroom on the local distribution transformer; approval should be straightforward.`,
+      subhead: `Ask your utility to confirm local hosting capacity before choosing a system size.`,
       bullets: [
         { kind: "size", text: sizeText },
         { kind: "money", text: moneyText },
@@ -865,7 +820,7 @@ import { clientTariff } from "../data/tariff";
     };
   }
 
-  async function run(opts: { address: string; bill: number; residents: string; presetGeo?: LatLon }) {
+  async function run(opts: { address: string; bill: number; presetGeo?: LatLon }) {
     const status = document.getElementById("roof-status")!;
     status.textContent = "Finding your address...";
     // Geolocation or autocomplete picks supply lat/lon directly; otherwise geocode.
@@ -882,10 +837,12 @@ import { clientTariff } from "../data/tariff";
       return;
     }
     status.textContent = "Looking for your building from OpenStreetMap...";
-    const buildings = await fetchBuildings(geo.lat, geo.lon, 80);
+    // Both radii share one 20-second deadline, including response body reads.
+    const outlineDeadline = AbortSignal.timeout(20_000);
+    const buildings = await fetchBuildings(geo.lat, geo.lon, 80, outlineDeadline);
     if (!buildings.length) {
       // Try wider radius
-      const wider = await fetchBuildings(geo.lat, geo.lon, 200);
+      const wider = await fetchBuildings(geo.lat, geo.lon, 200, outlineDeadline);
       if (!wider.length) {
         status.textContent = "No building footprints near that address in OSM. Tip: try a more specific street name or a nearby landmark.";
         return;
@@ -916,19 +873,7 @@ import { clientTariff } from "../data/tariff";
     const usableRoofM2 = building.areaM2 * 0.8;
     const kwp = Math.round(usableRoofM2 * KWP_PER_M2 * 10) / 10;
     const annualKwh = estimateAnnualKwh(geo.lat, kwp);
-    const annualSavings = annualKwh * MERALCO_RATE_PHP_PER_KWH;
     const installCost = kwp * INSTALL_COST_PHP_PER_KWP;
-    const payback = paybackYears(installCost, annualSavings);
-    const npv = lifetimeNpv(annualKwh, MERALCO_RATE_PHP_PER_KWH, installCost);
-    const monthlyKwh = (opts.bill || 0) / MERALCO_RATE_PHP_PER_KWH;
-    const offsetPct = monthlyKwh > 0 ? Math.min(1, annualKwh / 12 / monthlyKwh) : 0;
-    const peerRange = TYPICAL_KWH_BY_RESIDENTS[opts.residents] ?? [240, 480];
-    const peerLow = peerRange[0];
-    const peerHigh = peerRange[1];
-    const userPercentile =
-      monthlyKwh < peerLow ? "below typical"
-      : monthlyKwh > peerHigh ? "above typical"
-      : "typical";
 
     status.textContent = "Looking up your neighborhood and LGU...";
     const ctx = await neighborhoodContext([geo.lon, geo.lat]);
@@ -970,7 +915,7 @@ import { clientTariff } from "../data/tariff";
     if (!ctx.cityComposite) {
       warnings.push({
         kind: "info",
-        text: `Outside Meralco's franchise, so neighborhood and LGU permit data won't appear. The roof score and savings estimate still apply (we use the same PH yield baseline).`,
+        text: `No matching franchise survey data were found. The physical yield estimate uses a Philippine baseline. Local tariff data are unavailable.`,
       });
     }
 
@@ -983,8 +928,6 @@ import { clientTariff } from "../data/tariff";
       building,
       usableRoofM2,
       kwp,
-      annualSavings,
-      payback,
       detectedSolar,
       saturation: ctx.saturation,
       cityComposite: ctx.cityComposite,
@@ -993,6 +936,7 @@ import { clientTariff } from "../data/tariff";
     status.textContent = "";
     render({
       address: geo.display_name,
+      shareAddress: opts.presetGeo ? null : opts.address,
       lat: geo.lat,
       lon: geo.lon,
       building,
@@ -1005,16 +949,8 @@ import { clientTariff } from "../data/tariff";
       band,
       kwp,
       annualKwh,
-      annualSavings,
       installCost,
-      payback,
-      npv,
       monthlyBill: opts.bill,
-      monthlyKwh,
-      offsetPct,
-      peerLow,
-      peerHigh,
-      userPercentile,
       cases: ctx.nearestCases,
       detections: ctx.detections,
       cityComposite: ctx.cityComposite,
@@ -1119,7 +1055,7 @@ import { clientTariff } from "../data/tariff";
 
     root.innerHTML = `
       <div class="flex flex-wrap gap-2 mb-4 justify-end print:hidden">
-        <button id="roof-copy" type="button" class="inline-flex items-center gap-1.5 text-xs font-mono uppercase tracking-wider border border-ink-300 px-3 min-h-[40px] hover:bg-paper-alt text-ink-700">copy link to this result</button>
+        ${r.shareAddress ? `<button id="roof-copy" type="button" class="inline-flex items-center gap-1.5 text-xs font-mono uppercase tracking-wider border border-ink-300 px-3 min-h-[40px] hover:bg-paper-alt text-ink-700">copy link including this address</button>` : ""}
         <button id="roof-print" type="button" class="inline-flex items-center gap-1.5 text-xs font-mono uppercase tracking-wider border border-ink-300 px-3 min-h-[40px] hover:bg-paper-alt text-ink-700">print / save pdf</button>
       </div>
       ${verdictHtml}
@@ -1138,7 +1074,7 @@ import { clientTariff } from "../data/tariff";
               your roof · Esri World Imagery
             </div>
           </div>
-          <p class="text-xs text-ink-500 px-3 py-2 leading-relaxed">${r.address}</p>
+          <p class="text-xs text-ink-500 px-3 py-2 leading-relaxed">${escapeHtml(r.address)}</p>
         </div>
 
         <div class="flex flex-col gap-3">
@@ -1183,37 +1119,17 @@ import { clientTariff } from "../data/tariff";
 
       <div class="border border-ink-300/40 bg-surface p-6 md:p-8 mb-8">
         <p class="text-xs uppercase tracking-wider text-ink-500 font-mono mb-3">if you went solar</p>
-        <div class="grid gap-6 md:grid-cols-3 items-baseline">
-          <div>
-            <div class="text-xs uppercase tracking-wider text-ink-500 mb-1">payback</div>
-            <div class="text-5xl md:text-6xl font-mono font-semibold tabular-nums leading-none text-ink-900">${Number.isFinite(r.payback) ? r.payback.toFixed(1) : "-"}</div>
-            <div class="text-sm text-ink-500 mt-1">years to break even</div>
-          </div>
-          <div>
-            <div class="text-xs uppercase tracking-wider text-ink-500 mb-1">annual savings</div>
-            <div class="text-3xl md:text-4xl font-mono font-semibold tabular-nums leading-none text-ink-900">${fmtCurrency(r.annualSavings, true)}</div>
-            <div class="text-sm text-ink-500 mt-1">at ₱${MERALCO_RATE_PHP_PER_KWH.toFixed(2)}/kWh</div>
-          </div>
-          <div>
-            <div class="text-xs uppercase tracking-wider text-ink-500 mb-1">25-year net</div>
-            <div class="text-3xl md:text-4xl font-mono font-semibold tabular-nums leading-none ${r.npv > 0 ? "text-accent-steel" : "text-ink-900"}">${fmtCurrency(r.npv, true)}</div>
-            <div class="text-sm text-ink-500 mt-1">after ${fmtCurrency(r.installCost, true)} install</div>
-          </div>
-        </div>
+        <p>${noExportSummary(r.annualKwh, r.cityComposite ? MERALCO_RATE_PHP_PER_KWH : 0, r.monthlyBill)}</p>
+        <p class="mt-3">Estimated installation cost: ${fmtCurrency(r.installCost)}.</p>
         <p class="text-xs text-ink-500 mt-4 leading-relaxed">
-          Priced at the ${RATE_AS_OF} Meralco residential rate of ₱${MERALCO_RATE_PHP_PER_KWH.toFixed(4)}/kWh
+          Reference benchmark: the ${RATE_AS_OF} Meralco residential rate of ₱${MERALCO_RATE_PHP_PER_KWH.toFixed(4)}/kWh
           (<a href="${RATE_SOURCE_URL}" rel="noopener" class="no-underline text-accent-steel">source</a>),
           and an install cost of ${fmtCurrency(INSTALL_COST_PHP_PER_KWP)}/kWp, mid-range for a
           ${fmtCurrency(INSTALL_COST_LOW)} to ${fmtCurrency(INSTALL_COST_HIGH)} market.
           Meralco resets the rate monthly, so re-check the month above before you quote these numbers.
         </p>
         <p class="text-sm text-ink-700 mt-5 pt-5 border-t border-ink-300/30 leading-relaxed">
-          A <strong>${r.kwp.toFixed(1)} kWp</strong> rooftop system would generate <strong>${Math.round(r.annualKwh).toLocaleString()} kWh/year</strong>, covering <strong>${Math.round(r.offsetPct * 100)}%</strong> of your current bill.
-          ${r.userPercentile === "above typical"
-            ? `Your monthly use (${Math.round(r.monthlyKwh)} kWh) is <strong>above</strong> a typical ${r.peerLow}-${r.peerHigh} kWh range for your household size, so solar pays back faster than average.`
-            : r.userPercentile === "below typical"
-            ? `Your monthly use (${Math.round(r.monthlyKwh)} kWh) is <strong>below</strong> a typical ${r.peerLow}-${r.peerHigh} kWh range, so payback is slower and efficiency upgrades matter less for you.`
-            : `Your monthly use (${Math.round(r.monthlyKwh)} kWh) is in the typical ${r.peerLow}-${r.peerHigh} kWh range for your household.`}
+          A <strong>${r.kwp.toFixed(1)} kWp</strong> rooftop system would generate <strong>${Math.round(r.annualKwh).toLocaleString()} kWh/year</strong>.
         </p>
       </div>
 
@@ -1277,16 +1193,16 @@ import { clientTariff } from "../data/tariff";
       </details>
     `;
 
-    // Wire result actions (share link + print). The URL carries ?address= so a
-    // copied link reproduces this result for whoever opens it.
     document.getElementById("roof-copy")?.addEventListener("click", async (e) => {
       const btn = e.currentTarget as HTMLButtonElement;
       const orig = btn.textContent;
       try {
-        await navigator.clipboard.writeText(location.href);
+        const share = new URL(location.pathname, location.origin);
+        share.hash = new URLSearchParams({ address: r.shareAddress }).toString();
+        await navigator.clipboard.writeText(share.href);
         btn.textContent = "copied!";
       } catch {
-        btn.textContent = "copy failed, use the address bar";
+        btn.textContent = "copy failed; try again";
       }
       setTimeout(() => { btn.textContent = orig; }, 1800);
     });
@@ -1368,7 +1284,7 @@ import { clientTariff } from "../data/tariff";
       // surface a "service busy" message there if it's actually down.
       features = [];
     }
-    if (q !== acLastQuery) return;   // stale
+    if (q !== acLastQuery || q !== addrInput.value.trim()) return;   // stale
     acSuggestions = features.map(photonFeatureToLabel).filter((s) => s.label || s.sub);
     acActiveIdx = -1;
     renderSuggestions();
@@ -1379,6 +1295,7 @@ import { clientTariff } from "../data/tariff";
     const q = addrInput.value.trim();
     if (acTimer) clearTimeout(acTimer);
     if (q.length < 3) {
+      acLastQuery = "";
       acSuggestions = [];
       renderSuggestions();
       return;
@@ -1414,16 +1331,16 @@ import { clientTariff } from "../data/tariff";
     }
   });
 
-  // Sample-address chips: one click fills the input AND triggers autocomplete
-  // so the user can refine immediately. If they hit submit without picking, the
-  // chip text itself is geocodable via the fallback path.
+  // Selecting a sample only fills the form. Submit performs the lookup.
   document.querySelectorAll<HTMLButtonElement>("button[data-fill]").forEach((btn) => {
     btn.addEventListener("click", () => {
       addrInput.value = btn.dataset.fill!;
       addrInput.focus();
       acPicked = null;
+      if (acTimer) clearTimeout(acTimer);
       acLastQuery = "";
-      refreshSuggestions(addrInput.value);
+      acSuggestions = [];
+      renderSuggestions();
     });
   });
 
@@ -1431,9 +1348,12 @@ import { clientTariff } from "../data/tariff";
   // buttons + shows a working label, and turns a thrown ServiceError into a
   // clear "service busy" message (vs the misleading "address not found").
   let isRunning = false;
-  async function submitLookup(opts: { address: string; bill: number; residents: string; presetGeo?: LatLon }) {
+  async function submitLookup(opts: { address: string; bill: number; presetGeo?: LatLon }) {
     if (isRunning) return;
     isRunning = true;
+    const results = document.getElementById("roof-results")!;
+    results.replaceChildren();
+    results.classList.add("hidden");
     const submitBtn = document.getElementById("roof-submit") as HTMLButtonElement | null;
     const geoBtn = document.getElementById("roof-geo") as HTMLButtonElement | null;
     const status = document.getElementById("roof-status")!;
@@ -1444,7 +1364,9 @@ import { clientTariff } from "../data/tariff";
       await run(opts);
     } catch (err) {
       status.textContent = (err instanceof ServiceError)
-        ? "The address service is busy right now. Wait a few seconds and try again."
+        ? (err.service === "building service"
+          ? "The building outline service is unavailable. Try again later or use the city calculator below."
+          : "The address search is unavailable. Try again later or use the city calculator below.")
         : "Something went wrong. Try again, or pick a sample address.";
     } finally {
       isRunning = false;
@@ -1454,25 +1376,12 @@ import { clientTariff } from "../data/tariff";
   }
 
   function currentBill(): number {
-    return parseFloat((document.getElementById("roof-bill") as HTMLInputElement)?.value || "8000");
+    return parseFloat((document.getElementById("roof-bill") as HTMLInputElement)?.value || "");
   }
-  function currentResidents(): string {
-    return (document.getElementById("roof-residents") as HTMLSelectElement)?.value || "4";
-  }
-
   document.getElementById("roof-form")!.addEventListener("submit", async (e) => {
     e.preventDefault();
-    const form = e.currentTarget as HTMLFormElement;
-    const data = new FormData(form);
-    const address = String(data.get("address") || "").trim();
-    const bill = parseFloat(String(data.get("bill") || "8000"));
-    const residents = String(data.get("residents") || "4");
-    if (!address) return;
-    // Make the result shareable: round-trip the address through the URL so a
-    // copied link reproduces this lookup for whoever opens it.
-    try { history.replaceState(null, "", `?address=${encodeURIComponent(address)}`); } catch {}
-    // If the user picked a suggestion, run() uses the lat/lon directly.
-    await submitLookup({ address, bill, residents });
+    const address = addrInput.value.trim();
+    if (address) await submitLookup({ address, bill: currentBill() });
   });
 
   // "Use my location": skip typing and geocoding entirely.
@@ -1485,11 +1394,9 @@ import { clientTariff } from "../data/tariff";
     status.textContent = "Getting your location…";
     navigator.geolocation.getCurrentPosition(
       (pos) => {
-        try { history.replaceState(null, "", location.pathname); } catch {}
         submitLookup({
           address: "Your location",
           bill: currentBill(),
-          residents: currentResidents(),
           presetGeo: { lat: pos.coords.latitude, lon: pos.coords.longitude, display_name: "Your location" },
         });
       },
@@ -1498,14 +1405,17 @@ import { clientTariff } from "../data/tariff";
     );
   });
 
-  // Pre-fill AND auto-run from a shared link (/?address=...): the recipient sees
-  // the result immediately instead of a blank form.
-  const presetParams = new URLSearchParams(location.search);
-  const presetAddress = presetParams.get("address");
-  if (presetAddress) {
-    addrInput.value = presetAddress;
-    submitLookup({ address: presetAddress, bill: currentBill(), residents: currentResidents() });
+  // Accept legacy links. Prefill only, so opening a link does not contact a geocoder.
+  const incoming = new URL(location.href);
+  const fragment = new URLSearchParams(incoming.hash.slice(1));
+  const sharedAddress = fragment.get("address") || incoming.searchParams.get("address");
+  if (sharedAddress) {
+    addrInput.value = sharedAddress;
+    incoming.searchParams.delete("address");
+    if (fragment.has("address")) incoming.hash = "";
+    history.replaceState(null, "", incoming);
   }
+  (document.getElementById("roof-submit") as HTMLButtonElement).disabled = false;
 </script>
 
 <style is:global>
