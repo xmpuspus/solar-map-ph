@@ -17,10 +17,9 @@ const top15 = (cities as CityRow[])
   .filter((r) => r.sum_kwp > 0)
   .slice(0, 15);
 ---
-<Base title="solar safety · SolarMap.PH" pathname="/safety" description="Going solar safely in the Philippines: anti-islanding, net-metering paperwork, the DOE fast-track permit timeline, accredited installers, and what to confirm before you sign.">
+<Base title="solar safety · SolarMap.PH" pathname="/safety" description="Going solar safely in the Philippines: anti-islanding, net-metering paperwork, own-use and export arrangements, accredited installers, and what to confirm before you sign.">
   <article class="max-w-prose mx-auto px-6 pt-8 pb-12">
     <h1 class="text-3xl mb-2 text-ink-900">Certified inverters already solve the three engineering objections. Paperwork is what costs you weeks.</h1>
-    <p class="text-xs text-ink-500 font-mono mb-4">Last reviewed 2026-05. Timelines reflect the April 2026 DOE circular.</p>
     <p class="text-base text-ink-700 mb-4 leading-relaxed">
       Three real engineering concerns govern rooftop solar interconnection anywhere in the world: <strong>anti-islanding</strong>, <strong>voltage rise on the feeder</strong>, and <strong>reverse power flow at the local transformer</strong>. Each is genuine. Each has been a solved problem in certified equipment for over a decade. Modern grid-tied inverters handle all three automatically, in software, on every install.
     </p>
@@ -64,9 +63,13 @@ const top15 = (cities as CityRow[])
       The widely-accepted rule of thumb in distribution planning: when distributed generation exceeds <strong>15% of feeder peak load</strong>, the utility runs a hosting-capacity study. Past 50%, transformer derating or upgrades become necessary. Past 100%, you're exporting through the transformer in the wrong direction at thermal levels it wasn't built for.
     </p>
 
-    <h2 id="reg" class="text-xl mt-10 mb-2 text-ink-900">What "registered" means and why it matters</h2>
+    <h2 id="reg" class="text-xl mt-10 mb-2 text-ink-900">Choosing between net metering and own use</h2>
+    <p class="text-xs text-ink-500 font-mono mb-4">Meralco net-metering and own-use guidance checked 4 December 2026.</p>
     <p class="text-base text-ink-700 leading-relaxed mb-3">
-      The <strong>Net Metering Program</strong> (under DOE Department Circular 2013-05-0009 as amended) is the legal pathway for residential and small commercial rooftop solar up to {netMetering.residential_cap_kw} kW. Each of the 5 steps has a specific engineering function:
+      <a href="https://www.meralco.com.ph/residential/energy-solutions/solar-and-renewables/solar-net-metering">Meralco net metering</a> has a {netMetering.residential_cap_kw} kW eligibility ceiling per qualified small generation entity. Meralco reviews the proposed system and network conditions. Eligible exports under an approved agreement earn peso credits based on the applicable blended generation cost.
+    </p>
+    <p class="text-base text-ink-700 leading-relaxed mb-3">
+      For solar used entirely on site, Meralco describes a separate <a href="https://www.meralco.com.ph/residential/energy-solutions/solar-and-renewables/distributed-energy-resources">own-use, zero-export pathway</a>. Connected systems need export-prevention controls. Confirm the notification, electrical and interconnection requirements for the proposed configuration. For net metering, ask about these review steps:
     </p>
     <ol class="list-decimal pl-5 text-base text-ink-700 leading-relaxed space-y-2 mb-4">
       <li><strong>Application + technical documents.</strong> Includes inverter datasheet (proves anti-islanding), single-line diagram, panel layout. Engineering review screens for pre-vetted inverter brands.</li>
@@ -76,18 +79,18 @@ const top15 = (cities as CityRow[])
       <li><strong>Commissioning.</strong> A utility engineer witnesses the first inverter start-up and verifies anti-islanding behavior under simulated fault.</li>
     </ol>
     <p class="text-base text-ink-700 leading-relaxed mb-3">
-      Skipping registration ("guerrilla solar") doesn't make installation cheaper, it removes the engineering review. A registered install on the same feeder as ten unregistered ones still inherits all their voltage and reverse-flow problems, with no pathway to fix them.
+      A roof-area estimate cannot establish program eligibility. Ask the utility to assess the proposed equipment, ownership, intended operation and connection before commissioning.
     </p>
 
     <h2 id="recourse" class="text-xl mt-10 mb-2 text-ink-900">If your application is delayed or denied</h2>
     <p class="text-base text-ink-700 leading-relaxed mb-3">
-      The Net Metering process has statutory timelines. A complete application has specific paths if it stalls. Complete means an inverter datasheet citing IEEE 1547, a single-line diagram, a panel layout, and a system sized below the 12-month daytime average.
+      Ask Meralco for its current checklist and written confirmation that your application is complete.
     </p>
     <ul class="list-disc pl-5 text-base text-ink-700 leading-relaxed space-y-2 mb-4">
-      <li><strong>{netMetering.du_decision_working_days} working days.</strong> The April 2026 DOE circular cut the window from the 20 working days set by Circular 2013-05-0009. The distribution utility now has {netMetering.du_decision_working_days} working days from a complete application to approve, deny with cause, or ask for specific clarifications. Silence past that counts as approval, and the escalation paths below open.</li>
+      <li><strong>Request a written status update.</strong> Confirm outstanding requirements and the applicable decision date before operating the system.</li>
       <li><strong>ERC complaint.</strong> The <a href="https://www.erc.gov.ph/Complaint" class="no-underline text-accent-steel">Energy Regulatory Commission</a> handles distribution-utility complaints, including Net Metering disputes. Cite the missed timeline and the application reference number.</li>
       <li><strong>DOE escalation.</strong> The Department of Energy's <a href="https://www.doe.gov.ph" class="no-underline text-accent-steel">Renewable Energy Management Bureau</a> oversees Net Metering compliance. For clear-cut delay cases, this is often faster than ERC.</li>
-      <li><strong>Public records request.</strong> Under the FOI Executive Order, you can request the hosting-capacity study cited in any grid-saturation denial. If one isn't on file, the denial doesn't stand.</li>
+      <li><strong>Public records request.</strong> Ask for the technical basis of a hosting-capacity decision and the available review process.</li>
       <li><strong>Industry advocates.</strong> The <a href="https://icsc.ngo" class="no-underline text-accent-steel">ICSC</a> and PSEMA track rooftop-solar approval friction. If your application is symptomatic of a broader pattern, they amplify it.</li>
     </ul>
     <p class="text-base text-ink-700 leading-relaxed mb-3">
@@ -98,10 +101,8 @@ const top15 = (cities as CityRow[])
     <ul class="list-disc pl-5 text-base text-ink-700 leading-relaxed space-y-2 mb-6">
       <li><strong>Inverter</strong> with explicit IEEE 1547 / UL 1741 / VDE-AR-N 4105 anti-islanding certification on the datasheet.</li>
       <li><strong>Installer</strong> on Meralco's accredited list (search <a href="https://meralco.com.ph" class="no-underline text-accent-steel">meralco.com.ph</a> or check ICSC's installer directory).</li>
-      <li><strong>Net Metering Program registration</strong> filed before commissioning. Without this you have no legal export path; surplus generation is wasted and sometimes triggers Meralco's reverse-flow audit anyway.</li>
-      <li><strong>LGU electrical permit</strong> filed alongside Meralco approval. Most LGUs treat solar as a rooftop addition; permit fees vary. April 2026 DOE circular targets a 3-day permit ceiling, adoption uneven.</li>
-      <li><strong>DOE Renewable Energy registration</strong> for systems above {netMetering.residential_cap_kw} kW (commercial/industrial scale).</li>
-      <li><strong>For systems above 1 MW</strong>: ERC interconnection study, not just net metering.</li>
+      <li><strong>Operating arrangement.</strong> Ask the utility which requirements apply to your proposed connection and whether you plan to export or use all generation on site.</li>
+      <li><strong>Local permits.</strong> Confirm the electrical and building requirements with your LGU for the actual design.</li>
     </ul>
 
     <h2 id="data" class="text-xl mt-10 mb-2 text-ink-900">Your neighborhood's saturation, measured from satellite</h2>
@@ -112,12 +113,12 @@ const top15 = (cities as CityRow[])
       Three tiers, defined by both panel count and installed capacity within 300m:
     </p>
     <ul class="list-disc pl-5 text-base text-ink-700 leading-relaxed space-y-2 mb-4">
-      <li><strong class="text-green-700">Early-adopter</strong> (0-2 detected high-conf installs AND below 50 kWp): plenty of headroom on the local transformer. You'd be a pioneer, approval should be fast.</li>
-      <li><strong class="text-yellow-700">Growing adoption</strong> (3-7 high-conf installs OR 50-300 kWp): expect more attention from Meralco engineers. Inverter datasheet review is more rigorous.</li>
+      <li><strong class="text-green-700">Early-adopter</strong> (0-2 detected high-conf installs AND below 50 kWp): few installations were visible nearby. Only the utility can confirm feeder capacity.</li>
+      <li><strong class="text-yellow-700">Growing adoption</strong> (3-7 high-conf installs OR 50-300 kWp): ask the utility about hosting capacity for your proposed installation.</li>
       <li><strong class="text-red-700">Saturated</strong> (8+ high-conf installs OR over 300 kWp): your installer should request a hosting-capacity check before sizing. Without it, your application risks delay or downsizing.</li>
     </ul>
     <p class="text-base text-ink-700 leading-relaxed mb-3">
-      Limits: the index measures <em>visible</em> rooftop solar. Carport, ground-mount, and BIPV at this resolution may be missed. Cells in industrial-zoned areas show up "saturated" because of one or two mega-installs (e.g., the 1.5 MW SM rooftop drives all surrounding 240m cells red); for those, the saturation flag is engineering-correct, but the implication for an adjacent home is that you share a feeder with a major commercial generator, which still warrants the hosting-capacity check.
+      Limits: the index measures <em>visible</em> rooftop solar. Carport, ground-mount, and BIPV at this resolution may be missed. Cells in industrial-zoned areas show up "saturated" because of one or two mega-installs (e.g., the 1.5 MW SM rooftop drives all surrounding 240m cells red); for those, the saturation flag is engineering-correct, but only the utility can confirm whether an adjacent home shares the feeder.
     </p>
 
     <h2 id="lookup" class="text-xl mt-10 mb-2 text-ink-900">Look up your address</h2>
