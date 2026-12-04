@@ -137,7 +137,6 @@ import { clientTariff } from "../data/tariff";
   const INSTALL_COST_LOW = TARIFF.installLow;
   const INSTALL_COST_HIGH = TARIFF.installHigh;
   const NET_METERING_CAP_KW = TARIFF.netMeteringCapKw;
-  const DU_DECISION_DAYS = TARIFF.duDecisionWorkingDays;
   const KWP_PER_M2 = 0.15;
 
   const PH_KWH_PER_KWP_PER_YEAR = TARIFF.yieldKwhPerKwpPerYear;
@@ -680,9 +679,7 @@ import { clientTariff } from "../data/tariff";
 
     const fmtKwp = (n: number) => n.toFixed(1) + " kWp";
 
-    // Roof area thresholds: below 25 m² usable, residential solar doesn't pay back;
-    // above 500 m² building area, you're outside homeowner solar territory and need
-    // a commercial developer (net metering caps at NET_METERING_CAP_KW).
+    // Footprint thresholds select sizing guidance only.
     const RES_AREA_FLOOR_M2 = 25;
     const RES_AREA_CEILING_M2 = 500;
 
@@ -696,7 +693,7 @@ import { clientTariff } from "../data/tariff";
         bullets: [
           { kind: "size", text: `If this is your home, the roof-area scenario below assumes a new installation.` },
           { kind: "alert", text: `If this isn't yours, the satellite may be looking at a neighbor; OSM building outlines aren't always precise.` },
-          { kind: "money", text: `Either way: register with Meralco's Net Metering Program if you haven't, otherwise surplus generation is wasted.` },
+          { kind: "money", text: `For export credits, confirm net-metering approval with Meralco. A system designed solely for own use follows separate zero-export requirements.` },
         ],
         nextSteps: [
           { label: "Why registration matters", href: "/safety#reg" },
@@ -704,17 +701,17 @@ import { clientTariff } from "../data/tariff";
       };
     }
 
-    // 2) Building too large = commercial scale. Different math, different financing.
+    // 2) Large footprint: distinguish potential panel capacity from the proposed design.
     if (building.areaM2 > RES_AREA_CEILING_M2) {
       return {
         kind: "commercial",
         tone: "info",
-        headline: "This is a commercial-scale building.",
-        subhead: `At ${Math.round(building.areaM2)} m², you're outside homeowner solar territory. You'd need a commercial solar developer, not a residential installer.`,
+        headline: "This is a large mapped footprint.",
+        subhead: `At ${Math.round(building.areaM2)} m², the full roof may be much larger than the installation you need.`,
         bullets: [
-          { kind: "size", text: `Maximum system would be ~${fmtKwp(kwp)}, which is PPA territory, not net metering.` },
-          { kind: "money", text: `Net metering caps at ${NET_METERING_CAP_KW} kW. Above that you'd need a Power Purchase Agreement and DOE Renewable Energy registration.` },
-          { kind: "alert", text: `Above 1 MW you'd also need an ERC interconnection study. Talk to a commercial developer.` },
+          { kind: "size", text: `The roof-area scenario is about ${fmtKwp(kwp)}. Ask an installer to size the proposed system for your usage.` },
+          { kind: "money", text: `Meralco net metering has a ${NET_METERING_CAP_KW} kW eligibility ceiling per qualified small generation entity.` },
+          { kind: "alert", text: `Confirm the appropriate arrangement with the utility based on the design, ownership and whether you intend to export.` },
         ],
         nextSteps: [
           { label: "Read the safety primer", href: "/safety" },
@@ -790,7 +787,7 @@ import { clientTariff } from "../data/tariff";
         kind: "yes-normal",
         tone: "go",
         headline: `This roof may have room for solar.`,
-        subhead: `Your block is in the growing-adoption zone. Engineering review will look closely at your inverter datasheet and net-metering paperwork, but approval is normal.`,
+        subhead: `Your block is in the growing-adoption zone. Ask the utility to assess your proposed connection and equipment.`,
         bullets: [
           { kind: "size", text: sizeText },
           { kind: "money", text: moneyText },
@@ -1104,15 +1101,15 @@ import { clientTariff } from "../data/tariff";
 
           <details class="border border-ink-300/40 bg-surface p-5 group">
             <summary class="list-none cursor-pointer flex items-center justify-between text-xs uppercase tracking-wider text-ink-500 font-mono [&::-webkit-details-marker]:hidden"><span>on your application packet, 5 items</span><span class="text-ink-300 group-open:rotate-180 transition-transform" aria-hidden="true">▾</span></summary>
-            <p class="text-xs text-ink-700 leading-relaxed mb-3 mt-3">Five items to confirm with your installer. With these on file, the technical requirements are met up front, which means fewer rounds of revision and fewer reasons for delay.</p>
+            <p class="text-xs text-ink-700 leading-relaxed mb-3 mt-3">Five items to confirm with your installer. The utility and LGU can confirm the applicable documents for the proposed configuration.</p>
             <ul class="grid gap-1.5 text-xs text-ink-700 leading-snug">
               <li class="flex gap-2"><span class="font-mono text-accent-steel">01</span><span>Inverter datasheet citing <strong>IEEE 1547</strong> or <strong>UL 1741</strong> anti-islanding compliance.</span></li>
               <li class="flex gap-2"><span class="font-mono text-accent-steel">02</span><span>Accredited installer (ask for the accreditation number).</span></li>
               <li class="flex gap-2"><span class="font-mono text-accent-steel">03</span><span>Single-line diagram + panel layout in the application packet.</span></li>
-              <li class="flex gap-2"><span class="font-mono text-accent-steel">04</span><span>System sized at or below your <strong>12-month average daytime load</strong>.</span></li>
-              <li class="flex gap-2"><span class="font-mono text-accent-steel">05</span><span>Net-metering paperwork filed before commissioning, not after.</span></li>
+              <li class="flex gap-2"><span class="font-mono text-accent-steel">04</span><span>Compare the proposed capacity with your daytime consumption and intended operation.</span></li>
+              <li class="flex gap-2"><span class="font-mono text-accent-steel">05</span><span>Confirm the requirements for approved exports or a connected own-use, zero-export system.</span></li>
             </ul>
-            <p class="text-[11px] text-ink-500 leading-relaxed mt-3 pt-3 border-t border-ink-300/30">Statutory window to act on a complete application is <strong>${DU_DECISION_DAYS} working days</strong>, and silence past that counts as approval. <a href="/safety#recourse" class="no-underline text-accent-steel">If it drags &rarr;</a></p>
+            <p class="text-[11px] text-ink-500 leading-relaxed mt-3 pt-3 border-t border-ink-300/30">Ask the utility to confirm application status and commissioning requirements in writing. <a href="/safety#recourse" class="no-underline text-accent-steel">If it drags &rarr;</a></p>
           </details>
         </div>
       </div>
@@ -1151,7 +1148,7 @@ import { clientTariff } from "../data/tariff";
             <dt class="text-ink-500">permit target</dt><dd class="text-right text-ink-900">${r.lgu.doe ? `${r.lgu.doe.permit_target_days} working days` : (r.lgu.days ? `~${r.lgu.days} days` : "varies")}</dd>
             <dt class="text-ink-500">${r.lgu.fee !== null ? "permit fee" : "fee range (ref.)"}</dt><dd class="text-right text-ink-900">${r.lgu.fee !== null ? fmtCurrency(r.lgu.fee) : (r.lgu.feeRange ? `${fmtCurrency(r.lgu.feeRange.low)}-${fmtCurrency(r.lgu.feeRange.high)}` : "varies by LGU")}</dd>
           </dl>
-          <p class="text-xs text-ink-500 leading-relaxed">${r.lgu.doe?.deemed_approved ? `Under the April 2026 DOE circular, LGUs must issue the electrical permit within ${r.lgu.doe.permit_target_days} working days, deemed approved on silence. ` : ""}${r.lgu.fee === null ? "Fee shown is a province-level reference from commercial-project data; a residential permit is typically a fraction of this. " : ""}Fast-track adoption is uneven, so confirm with your LGU.</p>
+          <p class="text-xs text-ink-500 leading-relaxed">${r.lgu.fee === null ? "Fee shown is a province-level reference from commercial-project data; a residential permit is typically a fraction of this. " : ""}Fast-track adoption is uneven, so confirm with your LGU.</p>
         </div>
       </div>
 
