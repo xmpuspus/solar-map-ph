@@ -22,7 +22,7 @@
     "@turf/boolean-point-in-polygon": "^7.1.0",
     "@turf/centroid": "^7.3.5",
     "@turf/distance": "^7.3.5",
-    "astro": "7.4.13",
+    "astro": "7.4.14",
     "autoprefixer": "10.5.0",
     "d3-scale-chromatic": "^3.1.0",
     "maplibre-gl": "^4.7.1",
@@ -36,5 +36,10 @@
   "packageManager": "pnpm@9.12.3",
   "devDependencies": {
     "playwright": "^1.60.0"
+  },
+  "pnpm": {
+    "overrides": {
+      "@astrojs/internal-helpers@>=0.13.0 <0.13.3": "0.13.3"
+    }
   }
 }
