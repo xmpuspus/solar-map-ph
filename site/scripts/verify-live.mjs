@@ -88,7 +88,7 @@ const b = await chromium.launch();
   const raw = await p.locator("#roof-results").textContent();
   check("results cite current month and range", t.includes(month + " Meralco residential rate of ₱" + rate.php_per_kwh.toFixed(4) + "/kWh") && /₱55,000 to ₱75,000 market/.test(t));
   check("packet distinguishes export and own use", raw.includes("own-use, zero-export system"));
-  check("bounded no-export scenario", /No-export annual bill reduction ceiling: ₱[\d,]+/i.test(t));
+  check("illustrative annual no-export scenario", /Illustrative annual no-export scenario: ₱[\d,]+/i.test(t));
   check("no NaN in results", !/NaN/.test(t));
   await p.screenshot({ path: "../docs/screenshots/qa-2026-08/live-results-dark.png", fullPage: false });
   await ctx.close();

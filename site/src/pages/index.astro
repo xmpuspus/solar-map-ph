@@ -16,18 +16,18 @@ import { electricityRate, netMetering, monthLabel } from "../data/tariff";
 const deliverables = [
   { label: "satellite view", detail: "your rooftop at building resolution" },
   { label: "system size", detail: "usable roof area converted to kWp" },
-  { label: "bill reduction ceiling", detail: "annual limit with no export income" },
+  { label: "Illustrative annual no-export scenario", detail: "potential generation valued at a residential benchmark" },
   { label: "permit", detail: "cost range and the DOE fast-track clock" },
   { label: "neighbors", detail: "rooftop solar already detected on your block" },
 ];
 ---
-<Base title="SolarMap.PH · what can your roof do?" pathname="/" description="Type your address and SolarMap.PH measures its mapped footprint, sizes a solar system in kWp, bounds annual bill reductions using your Meralco bill, and shows detected rooftop solar near you. Free, no signup.">
+<Base title="SolarMap.PH · what can your roof do?" pathname="/" description="Type your address and SolarMap.PH measures its mapped footprint, sizes a solar system in kWp, shows an illustrative annual no-export scenario using your bill, and shows detected rooftop solar near you. Free, no signup.">
   <section class="max-w-5xl mx-auto px-6 pt-10 md:pt-14 pb-6">
     <h1 class="text-4xl md:text-5xl leading-[1.05] mb-4 text-ink-900 font-semibold tracking-tight max-w-2xl">
       What can your roof do?
     </h1>
     <p class="text-lg text-ink-700 leading-relaxed max-w-2xl">
-      Type your address. Explore the mapped roof area, potential generation and a no-export bill reduction ceiling.
+      Type your address. Explore the mapped roof area, potential generation and an illustrative annual no-export scenario.
     </p>
   </section>
 
@@ -56,8 +56,8 @@ const deliverables = [
       </p>
       <p class="text-base text-ink-700 leading-relaxed mb-4">
         This tool reads your address, finds your building in OpenStreetMap, measures its mapped footprint,
-        calculates a no-export ceiling at the {monthLabel(electricityRate.as_of)} Meralco residential rate of
-        ₱{electricityRate.php_per_kwh.toFixed(4)}/kWh, and says what to do next. It also shows nearby rooftops
+        and values potential generation at the {monthLabel(electricityRate.as_of)} Meralco residential rate of
+        ₱{electricityRate.php_per_kwh.toFixed(4)}/kWh for a typical home using 200 kWh per month. It also shows nearby rooftops
         where our computer-vision survey already detected solar, and the local permit cost where we could verify it.
       </p>
       <p class="text-base text-ink-700 leading-relaxed">
