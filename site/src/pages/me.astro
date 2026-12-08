@@ -7,8 +7,8 @@ import { electricityRate, pvYield, monthLabel } from "../data/tariff";
   <section class="max-w-2xl mx-auto px-6 pt-12 pb-2">
     <h1 class="text-3xl md:text-4xl mb-4 leading-tight">What could rooftop solar offset in your city?</h1>
     <p class="text-ink-700 leading-relaxed">
-      Estimate a theoretical annual bill reduction ceiling with no export income. The math uses a PVGIS-derived Philippine yield baseline
-      (~{pvYield.kwh_per_kwp_per_year} kWh/kWp/yr) and the Meralco residential rate of
+      Explore an illustrative annual no-export scenario. The math uses a PVGIS-derived Philippine yield baseline
+      (~{pvYield.kwh_per_kwp_per_year} kWh/kWp/yr) and Meralco’s benchmark for a typical home using 200 kWh per month,
       ₱{electricityRate.php_per_kwh.toFixed(4)}/kWh as of {monthLabel(electricityRate.as_of)}
       (<a href={electricityRate.source_url} rel="noopener" class="no-underline text-accent-steel">source</a>).
       The SolarMap.PH survey supplies how much rooftop solar already exists in your city, plus the
