@@ -1,4 +1,5 @@
 ---
+import { netMetering } from "../data/tariff";
 import Base from "../layouts/Base.astro";
 
 const sections = [
@@ -87,6 +88,17 @@ const sections = [
         <p class="text-base text-ink-700 leading-relaxed" set:html={s.body} />
       </article>
     ))}
+
+    <article id="net-metering-timelines" class="py-5 border-t border-ink-300/30">
+      <h2 class="text-lg text-ink-900 mb-2 leading-snug">How long does net-metering paperwork take?</h2>
+      <div class="space-y-3 text-base text-ink-700 leading-relaxed">
+        <p>These are processing limits for separate steps. They give no guarantee of the total time and do not authorize switching on a system. Local medians, where available, count calendar days from filing to electrical permit issuance.</p>
+        <p><a class="text-accent-steel" href="https://car.dilg.gov.ph/wp-content/uploads/2026/03/JC_DOE-DILG-DPWH-JMC-No.-001-s.-2026.pdf">January 2026 baseline (JMC 001)</a>. The local government has 3 working days for the electrical permit and 7 working days for the Certificate of Final Electrical Inspection (CFEI). Each period starts when the office receives the complete application and payment of required fees.</p>
+        <p><a class="text-accent-steel" href={netMetering.source_url}>DOE emergency advisory of 30 March 2026</a>. The local limits are {netMetering.lgu_electrical_permit_working_days} working days for the electrical permit and a separate {netMetering.lgu_cfei_working_days} working days for the CFEI. The <a class="text-accent-steel" href="https://doe.gov.ph/news/press-releases/3388340--doe-fast-tracks-net-metering-under-eo-110-to-lower-power-bills-amid-global-market-volatility">1 April DOE announcement</a> gives distribution utilities and electric cooperatives {netMetering.du_decision_working_days} working days for processing.</p>
+        <p>The advisory applies only during the national energy emergency unless revoked sooner. <a class="text-accent-steel" href="https://lawphil.net/executive/execord/eo2026/pdf/eo_110_2026.pdf#page=8">Executive Order 110</a> declared it for one year from 24 March 2026 unless extended or lifted. Check which rules apply with your local office and utility.</p>
+        <p>If the local office fails to act within the applicable period, the permit is deemed approved. The utility and Energy Regulatory Commission still need both the acknowledgment receipt and the official receipt to continue processing.</p>
+      </div>
+    </article>
 
     <p class="text-[11px] text-ink-500 mt-10 pt-6 border-t border-ink-300/30">
       All data sourced from public records (Esri World Imagery, OpenStreetMap, ESA, Microsoft, NOAA, NASA). SolarMap.PH computes statistical indicators derived from public data. Patterns may have legitimate explanations.

@@ -17,6 +17,8 @@ Source material gathered during the SolarMap.PH design phase. Use as inputs for 
 
 ### 2. DOE + Sen. Sherwin Gatchalian
 - Streamliners, not blockers
+> **Correction, 25 December 2026.** The list below mixes two schedules. [January JMC 001](https://car.dilg.gov.ph/wp-content/uploads/2026/03/JC_DOE-DILG-DPWH-JMC-No.-001-s.-2026.pdf) set 3 working days for the electrical permit and 7 for the CFEI. The [30 March DOE advisory](https://www.meralco.com.ph/uploads/documents/solar/source-library-2026-10-01/947656b9a5235d0ffaca2ab81be3041210057ce54d8777c1461a3d0eda1b71bf.pdf#page=3) set 3 working days for each during the energy emergency unless revoked sooner. The [1 April announcement](https://doe.gov.ph/news/press-releases/3388340--doe-fast-tracks-net-metering-under-eo-110-to-lower-power-bills-amid-global-market-volatility) described the separate 10-working-day utility processing limit.
+
 - April 2026 DOE circular:
   - 10 working day approval target for net metering
   - 3-day LGU electrical permit

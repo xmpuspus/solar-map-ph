@@ -32,10 +32,10 @@
     "residential_cap_kw": 100,
     "du_decision_working_days": 10,
     "lgu_electrical_permit_working_days": 3,
-    "lgu_cfei_working_days": 7,
+    "lgu_cfei_working_days": 3,
     "deemed_approved_on_silence": true,
     "as_of": "2026-04",
-    "source_url": "https://www.philstar.com/business/2026/04/05/2518672/doe-speeds-net-metering-process",
-    "source_note": "DOE circular effective 2026-04-01 cut the distribution-utility decision window from 20 to 10 working days. The residential capacity cap stays at 100 kW. Vendor guides report a non-residential lift from 100 kW to 1 MW under the same circular; no primary DOE text confirms it, so that figure is not published on the site."
+    "source_url": "https://www.meralco.com.ph/uploads/documents/solar/source-library-2026-10-01/947656b9a5235d0ffaca2ab81be3041210057ce54d8777c1461a3d0eda1b71bf.pdf#page=3",
+    "source_note": "The 30 March 2026 DOE advisory (§1, announced 1 April) sets emergency net-metering processing limits of 10 working days for utilities and cooperatives and 3 working days each for the electrical permit and CFEI. These apply only during the EO 110 emergency unless revoked sooner. If the LGU fails to act in time, the permit is deemed approved. Further processing requires the acknowledgment receipt and official receipt. These limits are not observed durations or authorization to energize. The residential capacity cap stays at 100 kW. Vendor guides report a non-residential lift from 100 kW to 1 MW in April 2026; no primary DOE text confirms it, so that figure is not published on the site."
   }
 }
