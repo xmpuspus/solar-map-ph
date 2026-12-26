@@ -619,19 +619,11 @@ import { clientTariff } from "../data/tariff";
     days: number | null;
     status: string;
     notes: string;
-    doe: { permit_target_days: number; cfei_target_days: number; deemed_approved: boolean } | null;
     feeRange: { low: number; high: number } | null;
   };
 
   async function lguPermit(cityName: string | null, province: string | null): Promise<LguInfo> {
     const data = await loadJson("/data/lgu_friction.json");
-    const doe = data?._doe_circular_2026
-      ? {
-          permit_target_days: data._doe_circular_2026.permit_target_days,
-          cfei_target_days: data._doe_circular_2026.cfei_target_days,
-          deemed_approved: !!data._doe_circular_2026.deemed_approved,
-        }
-      : null;
     // Observed fee range from the verified province-level references (commercial
     // project comparisons, shown as honest context, never as a personal quote).
     let feeRange: { low: number; high: number } | null = null;
@@ -644,14 +636,13 @@ import { clientTariff } from "../data/tariff";
     // Exact verified city match (rare in v1).
     if (data?.verified && cityName && data.verified[cityName]) {
       const v = data.verified[cityName];
-      return { fee: v.permit_fee_php, days: v.permit_days_p50, status: "verified", notes: v.notes ?? "", doe, feeRange };
+      return { fee: v.permit_fee_php, days: v.permit_days_p50, status: "verified", notes: v.notes ?? "", feeRange };
     }
     return {
       fee: null,
-      days: doe?.permit_target_days ?? null,
-      status: "doe-baseline",
+      days: null,
+      status: "unverified",
       notes: province ? `Province-level reference for ${province}.` : "",
-      doe,
       feeRange,
     };
   }
@@ -1145,10 +1136,10 @@ import { clientTariff } from "../data/tariff";
           <p class="text-xs uppercase tracking-wider text-ink-500 font-mono mb-2">LGU permit</p>
           <h3 class="text-xl text-ink-900 font-semibold mb-1">${r.cityComposite?.city ?? "your LGU"}</h3>
           <dl class="grid grid-cols-2 gap-y-1 gap-x-4 text-sm font-mono tabular-nums mt-2 mb-3">
-            <dt class="text-ink-500">permit target</dt><dd class="text-right text-ink-900">${r.lgu.doe ? `${r.lgu.doe.permit_target_days} working days` : (r.lgu.days ? `~${r.lgu.days} days` : "varies")}</dd>
+            <dt class="text-ink-500">Median electrical permit time</dt><dd class="text-right text-ink-900">${r.lgu.days != null ? `${r.lgu.days} calendar days` : "unverified"}</dd>
             <dt class="text-ink-500">${r.lgu.fee !== null ? "permit fee" : "fee range (ref.)"}</dt><dd class="text-right text-ink-900">${r.lgu.fee !== null ? fmtCurrency(r.lgu.fee) : (r.lgu.feeRange ? `${fmtCurrency(r.lgu.feeRange.low)}-${fmtCurrency(r.lgu.feeRange.high)}` : "varies by LGU")}</dd>
           </dl>
-          <p class="text-xs text-ink-500 leading-relaxed">${r.lgu.fee === null ? "Fee shown is a province-level reference from commercial-project data; a residential permit is typically a fraction of this. " : ""}Fast-track adoption is uneven, so confirm with your LGU.</p>
+          <p class="text-xs text-ink-500 leading-relaxed">${r.lgu.fee === null ? "Fee shown is a province-level reference from commercial-project data; a residential permit is typically a fraction of this. " : ""}<a href="/faq#net-metering-timelines" class="text-accent-steel">Net-metering processing limits and emergency conditions</a></p>
         </div>
       </div>
 

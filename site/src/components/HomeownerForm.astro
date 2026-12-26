@@ -273,12 +273,13 @@ import { clientTariff } from "../data/tariff";
           <div class="px-5 pb-5 pt-2 text-sm text-ink-700 leading-relaxed">
             <dl class="grid grid-cols-2 gap-y-1.5 gap-x-4 text-xs font-mono tabular-nums mb-3">
               <dt class="text-ink-500">Permit fee</dt><dd class="text-right">${permitFee !== null && permitFee !== undefined ? fmtCurrency(permitFee) : "unverified"}</dd>
-              <dt class="text-ink-500">Median approval</dt><dd class="text-right">${permitDays ?? "unverified"}</dd>
+              <dt class="text-ink-500">Median electrical permit time</dt><dd class="text-right">${permitDays != null ? `${permitDays} calendar days` : "unverified"}</dd>
               <dt class="text-ink-500">Status</dt><dd class="text-right">${permitStatus}</dd>
             </dl>
             ${permitStatus === "verified"
               ? `<p class="text-xs text-ink-500">From hand-curated LGU friction table. Verify on your LGU's website before filing.</p>`
-              : `<p class="text-xs text-ink-500">${cityName}'s permit data is not yet verified in our table. Most LGUs publish their fee schedules online; or <a href="https://github.com/xmpuspus/solar-map-ph" class="text-accent-steel no-underline">contribute a source</a>. April 2026 DOE circular targets a 3-day permit ceiling.</p>`}
+              : `<p class="text-xs text-ink-500">${cityName}'s permit data is not yet verified in our table. Most LGUs publish their fee schedules online; or <a href="https://github.com/xmpuspus/solar-map-ph" class="text-accent-steel no-underline">contribute a source</a>.</p>`}
+            <a href="/faq#net-metering-timelines" class="text-xs text-accent-steel">Net-metering processing limits and emergency conditions</a>
           </div>
         </details>
 

@@ -1,14 +1,14 @@
 {
-  "_comment": "LGU permit cost and approval delay for residential rooftop solar installations. Only verified, sourced data points are populated. Unverified cities have status='unverified' and need a contributor with on-the-ground knowledge to fill in. Open a PR with a source URL to add or correct entries. Refresh annually or when DOE/LGU publishes new fee schedules. April 2026 DOE circular: LGUs must issue electrical permits within 3 working days and Certificates of Final Electrical Inspection within 7 working days, with 'deemed approved' on silence. Many LGUs have not yet adopted the new schedule as of 2026-05-08.",
+  "_comment": "LGU permit cost and approval delay for residential rooftop solar installations. Only verified, sourced data points are populated. Unverified cities have status='unverified' and need a contributor with on-the-ground knowledge to fill in. Open a PR with a source URL to add or correct entries. Refresh annually or when DOE/LGU publishes new fee schedules. The 30 March 2026 DOE advisory (§1, announced 1 April) sets emergency net-metering processing limits of 10 working days for utilities and cooperatives and 3 working days each for the electrical permit and CFEI. These apply only during the EO 110 emergency unless revoked sooner. If the LGU fails to act in time, the permit is deemed approved. Further processing requires the acknowledgment receipt and official receipt. These limits are not observed durations or authorization to energize.",
   "_source_last_verified": "2026-05-08",
   "_unit_currency": "PHP",
   "_unit_days": "calendar days from filing to electrical permit issuance",
   "_doe_circular_2026": {
-    "circular_date": "2026-04",
+    "circular_date": "2026-03",
     "permit_target_days": 3,
-    "cfei_target_days": 7,
+    "cfei_target_days": 3,
     "deemed_approved": true,
-    "source": "https://www.pv-magazine.com/2026/02/04/philippines-accelerates-permits-for-solar-net-metering/"
+    "source": "https://www.meralco.com.ph/uploads/documents/solar/source-library-2026-10-01/947656b9a5235d0ffaca2ab81be3041210057ce54d8777c1461a3d0eda1b71bf.pdf#page=3"
   },
   "verified": {
     "Rizal Province (province-level reference)": {
