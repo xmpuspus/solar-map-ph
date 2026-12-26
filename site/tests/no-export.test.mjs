@@ -1,6 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { annualCeiling } from '../src/data/no-export.ts';
+// CI runs this entry point for both homeowner calculator checks.
+import './city-survey.test.mjs';
 
 test('Makati 80 m² scenario and oversized arrays are bounded by annual spend', () => {
   assert.equal(annualCeiling(15818, 15.551, 8000), 96000);
