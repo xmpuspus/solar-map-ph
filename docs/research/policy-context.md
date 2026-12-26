@@ -43,6 +43,8 @@ Source material gathered during the SolarMap.PH design phase. Use as inputs for 
 - Formal install: ₱200,000-350,000 for residential, weeks-to-months
 - Guerrilla install: cheaper, faster, illegal, no net-metering credits, real worker-safety risk if anti-islanding fails
 
+> **Correction, 24 December 2026.** The May note’s blanket description of “guerrilla” installations as illegal was too broad. Neither a missing net-metering entry nor a satellite detection establishes illegality, unsafe wiring, absence from other registries or compliance at a particular site. [DOE Circular DC2026-08-0017](https://doe.gov.ph/circular-no-dc-2026-08-0017), issued 28 July 2026, sets conditions for zero-export solar and eligible micro-solar systems for own use. Its utility notification requirement for connected zero-export systems does not apply to isolated zero-export systems.
+
 ## The economic core
 
 PH residential electricity rates: highest in SEA, ~₱10-12/kWh typical, hit ₱8.39/kWh on generation charge alone in April 2026.
