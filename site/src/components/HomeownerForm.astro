@@ -21,7 +21,7 @@ import { clientTariff } from "../data/tariff";
       list="franchise-cities"
     />
     <datalist id="franchise-cities"></datalist>
-    <p class="text-xs text-ink-500">Picks from the 61 cities and municipalities in Meralco's franchise. Nothing sent to any server; matching runs locally.</p>
+    <p class="text-xs text-ink-500">Choose a city or municipality from this calculator’s list. Matching stays in your browser.</p>
   </div>
 
   <div class="grid gap-2 md:grid-cols-2">
@@ -57,13 +57,14 @@ import { clientTariff } from "../data/tariff";
 
   <div class="flex items-center justify-between">
     <button type="submit" class="btn">Estimate &rarr;</button>
-    <span id="me-status" class="text-xs text-ink-500"></span>
+    <span id="me-status" role="status" class="text-xs text-ink-500"></span>
   </div>
 </form>
 
 <div id="me-results" class="hidden max-w-3xl mx-auto px-6 mt-10"></div>
 
 <script>
+  import { selectCity, validBoundaries } from "../data/city-selection";
   import { citySurvey } from "../data/city-survey";
   import { noExportSummary } from "../data/no-export";
   const DATA_BASE = "/data";
@@ -103,23 +104,28 @@ import { clientTariff } from "../data/tariff";
     try {
       const r = await fetch(BOUNDARIES_URL);
       if (!r.ok) return null;
-      cachedBoundaries = await r.json();
+      const fc = await r.json();
+      if (!validBoundaries(fc)) return null;
+      cachedBoundaries = fc;
       return cachedBoundaries;
     } catch {
       return null;
     }
   }
 
-  function geometryRepresentativePoint(geom: any): [number, number] {
-    if (!geom) return [121.05, 14.6];
+  function geometryRepresentativePoint(geom: any): [number, number] | null {
+    if (geom?.type !== "Polygon" && geom?.type !== "MultiPolygon") return null;
     const polys = geom.type === "Polygon" ? [geom.coordinates] : geom.coordinates;
+    if (!Array.isArray(polys)) return null;
     let bestArea = 0;
-    let bestCenter: [number, number] = [121.05, 14.6];
+    let bestCenter: [number, number] | null = null;
     for (const poly of polys) {
-      const ring = poly[0];
-      if (!ring) continue;
+      const ring = poly?.[0];
+      if (!Array.isArray(ring) || ring.length < 4) return null;
       let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
       for (const pt of ring) {
+        if (!Array.isArray(pt) || !Number.isFinite(pt[0]) || !Number.isFinite(pt[1]) ||
+            Math.abs(pt[0]) > 180 || Math.abs(pt[1]) > 90) return null;
         if (pt[0] < minX) minX = pt[0];
         if (pt[0] > maxX) maxX = pt[0];
         if (pt[1] < minY) minY = pt[1];
@@ -141,21 +147,15 @@ import { clientTariff } from "../data/tariff";
     feature: any;
   };
 
-  async function geocodeLocal(q: string): Promise<LocalMatch | null> {
-    const fc = await loadBoundaries();
-    if (!fc) return null;
-    const norm = q.trim().toLowerCase();
-    if (!norm) return null;
-    const features = fc.features ?? [];
-    const matchExact = features.find((f: any) => f.properties.name.toLowerCase() === norm);
-    const matchPrefix = features.find((f: any) => f.properties.name.toLowerCase().startsWith(norm));
-    const matchContains = features.find((f: any) =>
-      f.properties.name.toLowerCase().includes(norm) ||
-      norm.includes(f.properties.name.toLowerCase())
-    );
-    const match = matchExact ?? matchPrefix ?? matchContains;
-    if (!match) return null;
-    const [lon, lat] = geometryRepresentativePoint(match.geometry);
+  async function geocodeLocal(q: string): Promise<LocalMatch | string> {
+    const unavailable = "City boundaries are unavailable. Please try again later.";
+    const match = selectCity(await loadBoundaries(), q);
+    if (match === "unavailable") return unavailable;
+    if (match === "unknown") return "That name is not in this calculator’s list. Check the spelling or choose a suggestion.";
+    if (match === "ambiguous") return "More than one place matches. Type the full name or choose a suggestion.";
+    const point = geometryRepresentativePoint(match.geometry);
+    if (!point) return unavailable;
+    const [lon, lat] = point;
     return {
       lat, lon,
       display_name: `${match.properties.name}, ${match.properties.province}, Philippines`,
@@ -177,30 +177,6 @@ import { clientTariff } from "../data/tariff";
     const r = await fetch(`${DATA_BASE}/solar_map_ph_${quarter}.geojson`);
     if (!r.ok) return null;
     return r.json();
-  }
-
-  function pointInPolygon(point: [number, number], polygon: number[][]): boolean {
-    const [x, y] = point;
-    let inside = false;
-    for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i++) {
-      const xi = polygon[i][0], yi = polygon[i][1];
-      const xj = polygon[j][0], yj = polygon[j][1];
-      const intersect = yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi;
-      if (intersect) inside = !inside;
-    }
-    return inside;
-  }
-
-  function findCityForPoint(fc: any, lat: number, lon: number): any | null {
-    for (const f of fc.features ?? []) {
-      const geom = f.geometry;
-      if (!geom) continue;
-      const polys = geom.type === "Polygon" ? [geom.coordinates] : geom.coordinates;
-      for (const poly of polys) {
-        if (pointInPolygon([lon, lat], poly[0])) return f;
-      }
-    }
-    return null;
   }
 
   function fmtCurrency(n: number): string {
@@ -312,8 +288,19 @@ import { clientTariff } from "../data/tariff";
       .join("");
   }
 
+  let selectionVersion = 0;
+  function clearSelection() {
+    selectionVersion++;
+    const results = document.getElementById("me-results")!;
+    results.replaceChildren();
+    results.classList.add("hidden");
+    document.getElementById("me-status")!.textContent = "";
+  }
+
   async function onSubmit(ev: SubmitEvent) {
     ev.preventDefault();
+    clearSelection();
+    const version = selectionVersion;
     const status = document.getElementById("me-status")!;
     status.textContent = "Looking up your city...";
     const form = ev.currentTarget as HTMLFormElement;
@@ -321,13 +308,10 @@ import { clientTariff } from "../data/tariff";
     const address = String(data.get("address") || "").trim();
     const roof = parseFloat(String(data.get("roof") ?? ""));
     const bill = parseFloat(String(data.get("bill") ?? ""));
-    if (!address) {
-      status.textContent = "Pick a city from the list.";
-      return;
-    }
     const geo = await geocodeLocal(address);
-    if (!geo) {
-      status.textContent = "Not in Meralco's franchise. Try Quezon City, Antipolo, or any of the 61 cities in the list.";
+    if (version !== selectionVersion) return;
+    if (typeof geo === "string") {
+      status.textContent = geo;
       return;
     }
     const kwp = roof * KWP_PER_M2;
@@ -336,24 +320,20 @@ import { clientTariff } from "../data/tariff";
 
     const manifest = await loadManifest();
     let cityProps: any = {};
-    let cityName: string | null = geo.feature?.properties?.name ?? null;
+    const cityName: string = geo.feature.properties.name;
     if (manifest?.latest_quarter) {
       const fc = await loadGeoJSON(manifest.latest_quarter);
       if (fc) {
-        const psgc = geo.feature?.properties?.psgc_code;
-        const found =
-          (psgc && fc.features.find((f: any) => f.properties.psgc_code === psgc)) ||
-          findCityForPoint(fc, geo.lat, geo.lon);
-        if (found) {
-          cityProps = found.properties || {};
-          cityName = cityProps.name ?? cityName;
-        }
+        const psgc = geo.feature.properties.psgc_code;
+        const found = fc.features.find((f: any) => f.properties.psgc_code === psgc);
+        if (found) cityProps = found.properties;
       }
     }
     const counts = await fetch(`${DATA_BASE}/city_detection_counts.json`)
       .then(r => r.ok ? r.json() : null)
       .catch(() => null);
 
+    if (version !== selectionVersion) return;
     renderResults({
       address: geo.display_name,
       cityName,
@@ -366,6 +346,7 @@ import { clientTariff } from "../data/tariff";
     status.textContent = "";
   }
 
+  document.getElementById("me-address")!.addEventListener("input", clearSelection);
   document.getElementById("me-form")!.addEventListener("submit", onSubmit);
   populateDatalist();
 
