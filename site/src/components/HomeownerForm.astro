@@ -64,6 +64,7 @@ import { clientTariff } from "../data/tariff";
 <div id="me-results" class="hidden max-w-3xl mx-auto px-6 mt-10"></div>
 
 <script>
+  import { citySurvey } from "../data/city-survey";
   import { noExportSummary } from "../data/no-export";
   const DATA_BASE = "/data";
   const BOUNDARIES_URL = "/data/franchise_cities_polygons.geojson";
@@ -219,22 +220,18 @@ import { clientTariff } from "../data/tariff";
     address: string;
     cityName: string | null;
     cityProps: any;
-    cityDetections: any;
+    survey: ReturnType<typeof citySurvey>;
     kwp: number;
     annualKwh: number | null;
     monthlyBillPhp: number;
   }) {
-    const { cityName, cityProps, cityDetections, kwp, annualKwh, monthlyBillPhp } = opts;
+    const { cityName, cityProps, survey, kwp, annualKwh, monthlyBillPhp } = opts;
     const installCost = kwp * INSTALL_COST_PHP_PER_KWP;
 
     const permitFee = cityProps?.policy?.lgu_permit_fee_php;
     const permitDays = cityProps?.policy?.lgu_permit_days_p50;
     const permitStatus = cityProps?.policy?.permit_data_status ?? "unverified";
-    const cityNHigh = cityDetections?.n_high ?? 0;
-    const cityNNew = cityDetections?.n_new_high ?? 0;
-    const cityDensityRank = cityDetections?.densityRank ?? 0;
-    const cityDensityTotal = cityDetections?.densityTotal ?? 0;
-    const cityKwp = cityDetections?.sum_kwp_high ?? 0;
+    const row = survey.row;
 
     const root = document.getElementById("me-results")!;
     root.classList.remove("hidden");
@@ -252,15 +249,18 @@ import { clientTariff } from "../data/tariff";
         <details class="border border-ink-300/40 bg-paper-alt">
           <summary class="cursor-pointer px-5 py-3 text-sm font-medium text-ink-900 flex justify-between items-center">
             <span>How your city compares <span class="text-ink-500 font-normal">(detection survey)</span></span>
-            <span class="font-mono tabular-nums text-xs text-ink-500">${cityNHigh > 0 ? `${cityNHigh} detected` : "n/a"}</span>
+            <span class="font-mono tabular-nums text-xs text-ink-500">${survey.summary}</span>
           </summary>
           <div class="px-5 pb-5 pt-2 text-sm text-ink-700 leading-relaxed">
-            <p class="mb-3"><strong>${cityName ?? "this city"}</strong>: our computer-vision survey identified ${cityNHigh > 0 ? `<strong>${cityNHigh}</strong> high-confidence rooftop solar installations${cityNNew > 0 ? ` (${cityNNew} of them not on prior public maps)` : ""}` : "no high-confidence installations yet"}. ${cityDensityRank > 0 ? `${cityName} ranks <strong>#${cityDensityRank}</strong> of ${cityDensityTotal} surveyed cities by detection density (per km²).` : ""}</p>
+            <p class="mb-3"><strong>${cityName ?? "This city"}</strong> · ${row && row.n_high > 0
+              ? `Our survey identified <strong>${row.n_high}</strong> high-confidence rooftop solar installations${row.n_new_high > 0 ? ` (${row.n_new_high} of them not on prior public maps)` : ""}. ${row.densityRank > 0 ? `${cityName} ranks <strong>#${row.densityRank}</strong> of ${row.densityTotal} surveyed cities by detection density (per km²).` : ""}`
+              : survey.message}</p>
+            ${row ? `
             <dl class="grid grid-cols-2 gap-y-1.5 gap-x-4 text-xs font-mono tabular-nums">
-              <dt class="text-ink-500">Detections (high confidence)</dt><dd class="text-right">${cityNHigh}</dd>
-              <dt class="text-ink-500">Newly identified</dt><dd class="text-right">${cityNNew}</dd>
-              <dt class="text-ink-500">Aggregate capacity</dt><dd class="text-right">${cityKwp >= 1000 ? (cityKwp / 1000).toFixed(1) + " MWp" : Math.round(cityKwp) + " kWp"}</dd>
-            </dl>
+              <dt class="text-ink-500">Detections (high confidence)</dt><dd class="text-right">${row.n_high}</dd>
+              <dt class="text-ink-500">Newly identified</dt><dd class="text-right">${row.n_new_high}</dd>
+              <dt class="text-ink-500">Aggregate capacity (high confidence)</dt><dd class="text-right">${row.sum_kwp_high >= 1000 ? (row.sum_kwp_high / 1000).toFixed(1) + " MWp" : Math.round(row.sum_kwp_high) + " kWp"}</dd>
+            </dl>` : ""}
             <p class="text-xs text-ink-500 mt-3">Methodology: <a href="/methodology" class="text-accent-steel no-underline">/methodology</a>. <a href="/map?city=${(cityName || "").toLowerCase().replace(/[^a-z0-9]+/g, "-")}" class="text-accent-steel no-underline">See on the map</a>.</p>
           </div>
         </details>
@@ -350,22 +350,15 @@ import { clientTariff } from "../data/tariff";
         }
       }
     }
-    let cityDetections: any = null;
-    try {
-      const counts = await fetch(`${DATA_BASE}/city_detection_counts.json`).then((r) => r.ok ? r.json() : null);
-      if (counts?.rows && cityName) {
-        const row = counts.rows.find((r: any) => r.name === cityName);
-        const sortedDensity = [...counts.rows].filter((r: any) => r.high_per_km2 > 0).sort((a: any, b: any) => b.high_per_km2 - a.high_per_km2);
-        const densityRank = row ? sortedDensity.findIndex((r: any) => r.name === cityName) + 1 : 0;
-        cityDetections = row ? { ...row, densityRank, densityTotal: sortedDensity.length } : null;
-      }
-    } catch {}
+    const counts = await fetch(`${DATA_BASE}/city_detection_counts.json`)
+      .then(r => r.ok ? r.json() : null)
+      .catch(() => null);
 
     renderResults({
       address: geo.display_name,
       cityName,
       cityProps,
-      cityDetections,
+      survey: citySurvey(counts, cityName),
       kwp,
       annualKwh,
       monthlyBillPhp: bill,
