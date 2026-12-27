@@ -4,9 +4,16 @@
 //
 // Rate, install cost and yield are NOT hardcoded. They come from
 // public/data/tariff.json at build, each carrying the month it was read.
+import { detectionGeneratedDate } from "../data/stats";
 import { clientTariff } from "../data/tariff";
 ---
 <script is:inline type="application/json" id="me-tariff-data" set:html={JSON.stringify(clientTariff)}></script>
+<template id="me-detection-context">
+  <p class="mb-3">
+    SolarMap.PH satellite detection layer{detectionGeneratedDate && ` generated ${detectionGeneratedDate} (UTC)`}.
+    Each detection represents one image tile. The model may miss panels or mistake other surfaces for solar.
+  </p>
+</template>
 <form id="me-form" class="max-w-2xl mx-auto px-6 grid gap-4 mt-4">
   <div class="grid gap-2">
     <label class="text-sm text-ink-700" for="me-address">Your city or municipality</label>
@@ -229,13 +236,14 @@ import { clientTariff } from "../data/tariff";
           </summary>
           <div class="px-5 pb-5 pt-2 text-sm text-ink-700 leading-relaxed">
             <p class="mb-3"><strong>${cityName ?? "This city"}</strong> · ${row && row.n_high > 0
-              ? `Our survey identified <strong>${row.n_high}</strong> high-confidence rooftop solar installations${row.n_new_high > 0 ? ` (${row.n_new_high} of them not on prior public maps)` : ""}. ${row.densityRank > 0 ? `${cityName} ranks <strong>#${row.densityRank}</strong> of ${row.densityTotal} surveyed cities by detection density (per km²).` : ""}`
+              ? `The survey flagged <strong>${row.n_high}</strong> image tile${row.n_high === 1 ? "" : "s"} for likely rooftop solar${row.n_new_high > 0 ? ` (${row.n_new_high} without a nearby OpenStreetMap solar match)` : ""}. ${row.densityRank > 0 ? `${cityName} ranks <strong>#${row.densityRank}</strong> of ${row.densityTotal} cities with positive detection density (per km²).` : ""}`
               : survey.message}</p>
+            ${survey.available ? document.getElementById("me-detection-context")!.innerHTML : ""}
             ${row ? `
             <dl class="grid grid-cols-2 gap-y-1.5 gap-x-4 text-xs font-mono tabular-nums">
               <dt class="text-ink-500">Detections (high confidence)</dt><dd class="text-right">${row.n_high}</dd>
-              <dt class="text-ink-500">Newly identified</dt><dd class="text-right">${row.n_new_high}</dd>
-              <dt class="text-ink-500">Aggregate capacity (high confidence)</dt><dd class="text-right">${row.sum_kwp_high >= 1000 ? (row.sum_kwp_high / 1000).toFixed(1) + " MWp" : Math.round(row.sum_kwp_high) + " kWp"}</dd>
+              <dt class="text-ink-500">Without a nearby OpenStreetMap match</dt><dd class="text-right">${row.n_new_high}</dd>
+              <dt class="text-ink-500">Estimated capacity (high-confidence detections)</dt><dd class="text-right">${row.sum_kwp_high >= 1000 ? (row.sum_kwp_high / 1000).toFixed(1) + " MWp" : Math.round(row.sum_kwp_high) + " kWp"}</dd>
             </dl>` : ""}
             <p class="text-xs text-ink-500 mt-3">Methodology: <a href="/methodology" class="text-accent-steel no-underline">/methodology</a>. <a href="/map?city=${(cityName || "").toLowerCase().replace(/[^a-z0-9]+/g, "-")}" class="text-accent-steel no-underline">See on the map</a>.</p>
           </div>
