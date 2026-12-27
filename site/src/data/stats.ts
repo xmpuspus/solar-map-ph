@@ -16,6 +16,8 @@ const rooftopNcr = readJson("rooftop_solar_ncr.geojson");
 const perBuilding = readJson("per_building_solar_ncr.geojson");
 const cityCounts = readJson("city_detection_counts.json");
 
+// City counts come from these detection tiles, separately from the quarterly composite.
+export const detectionGeneratedDate: string = (rooftopNcr._meta?.generated_utc ?? "").slice(0, 10);
 const features = rooftopNcr.features ?? [];
 export const totalDetections: number = features.length;
 export const highConfidence: number = features.filter(

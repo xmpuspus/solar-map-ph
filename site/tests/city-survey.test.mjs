@@ -54,3 +54,10 @@ test('malformed counts, capacity and density never reach the statistics table', 
     assert.equal(citySurvey({ rows: [{ ...positive, ...invalid }] }, 'A').row, null);
   }
 });
+
+test('survey context applies to valid counts and missing cities, never failed lookups', () => {
+  for (const name of ['A', 'B', 'D']) assert.equal(citySurvey(counts, name).available, true);
+  assert.equal(citySurvey(null, 'A').available, false);
+  assert.equal(citySurvey({ rows: [{}] }, 'A').available, false);
+  assert.equal(citySurvey(counts, null).available, false);
+});
