@@ -24,9 +24,9 @@
   "yield": {
     "kwh_per_kwp_per_year": 1315,
     "as_of": "2026-05",
-    "basis": "PVGIS SARAH3 Philippine average for a fixed roof-mounted array, 14 percent system loss",
+    "basis": "Bundled annual yield estimate adjusted for latitude",
     "source_url": "https://re.jrc.ec.europa.eu/pvg_tools/en/",
-    "source_note": "PVGIS v5.3. Per-address yield is fetched live from PVGIS by the roof tool; this constant is the fallback when PVGIS is unreachable."
+    "source_note": "Both calculators use this baseline in the browser. The PVGIS link is for reference. The original derivation is undocumented, and neither calculator makes a live PVGIS request."
   },
   "net_metering": {
     "residential_cap_kw": 100,

@@ -1,6 +1,6 @@
 ---
 // Client-side homeowner form. Local geocoder against franchise polygons,
-// PVGIS-derived national yield constant, payback math, LGU friction lookup.
+// bundled yield estimate, payback math, LGU friction lookup.
 //
 // Rate, install cost and yield are NOT hardcoded. They come from
 // public/data/tariff.json at build, each carrying the month it was read.
@@ -95,9 +95,7 @@ import { clientTariff } from "../data/tariff";
   const INSTALL_AS_OF = TARIFF.installAsOfLabel;
   const KWP_PER_M2 = 0.15;
 
-  // PVGIS-derived national yield for the Philippines, for a fixed-mount, 14%
-  // loss, c-Si system anchored at QC lat=14.65. Variation across the franchise
-  // is under 5%, so the constant works for a homeowner estimate.
+  // The bundled baseline is unchanged at 14.65° N.
   const PH_KWH_PER_KWP_PER_YEAR = TARIFF.yieldKwhPerKwpPerYear;
 
   function estimateAnnualKwh(lat: number, _lon: number, kwp: number): number {
@@ -224,7 +222,7 @@ import { clientTariff } from "../data/tariff";
         <p>${noExportSummary(annualKwh ?? 0, MERALCO_RATE_PHP_PER_KWH, monthlyBillPhp)}</p>
         <p class="mt-3">Estimated installation cost: ${fmtCurrency(installCost)}.</p>
         <p class="text-xs text-ink-500 mt-3">
-          Estimates only. Yield from PVGIS PH average (~${PH_KWH_PER_KWP_PER_YEAR} kWh/kWp/yr), priced at the ${RATE_AS_OF} Meralco residential rate, which Meralco resets monthly. Install cost is ${fmtCurrency(INSTALL_COST_PHP_PER_KWP)}/kWp, mid-range for a ${fmtCurrency(INSTALL_COST_LOW)} to ${fmtCurrency(INSTALL_COST_HIGH)} market as of ${INSTALL_AS_OF}. Talk to a certified installer before deciding.
+          Estimates only. The bundled yield of ${PH_KWH_PER_KWP_PER_YEAR} kWh/kWp/yr is adjusted for the city’s representative latitude. We use the ${RATE_AS_OF} Meralco residential rate, which Meralco resets monthly. Install cost is ${fmtCurrency(INSTALL_COST_PHP_PER_KWP)}/kWp, mid-range for a ${fmtCurrency(INSTALL_COST_LOW)} to ${fmtCurrency(INSTALL_COST_HIGH)} market as of ${INSTALL_AS_OF}. Talk to a certified installer before deciding.
         </p>
       </div>
 

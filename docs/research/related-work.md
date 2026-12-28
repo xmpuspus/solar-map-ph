@@ -104,7 +104,7 @@ Other tools and research efforts working in the same space as SolarMap.PH. Credi
 
 - Reference: https://re.jrc.ec.europa.eu/pvg_tools/en/
 - License: free for use with attribution.
-- Use: solar irradiance lookup for payback computation in the homeowner tool.
+- Background reference for solar yield. Both calculators use a bundled estimate adjusted for latitude.
 
 ## Civic-tech and policy precedents in the PH solar conversation
 

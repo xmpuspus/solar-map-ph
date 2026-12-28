@@ -7,7 +7,7 @@
 //   4. Compute roof area (turf area), centroid, bbox
 //   5. Fetch a hi-res Esri tile centered on the building
 //   6. Render image + SVG polygon overlay
-//   7. Compute solar potential (PVGIS-derived constant), payback
+//   7. Compute solar potential (bundled baseline adjusted for latitude), payback
 //   8. Compute roof score (area + irradiance + size relative to peers)
 //   9. Surface neighborhood context: distance to verified case studies,
 //      and the user's city's composite signal rank
@@ -888,7 +888,7 @@ import { clientTariff } from "../data/tariff";
     if (!ctx.cityComposite) {
       warnings.push({
         kind: "info",
-        text: `No matching franchise survey data were found. The physical yield estimate uses a Philippine baseline. Local tariff data are unavailable.`,
+        text: `No matching franchise survey data were found. The yield estimate uses the bundled baseline. Local tariff data are unavailable.`,
       });
     }
 
@@ -1103,7 +1103,7 @@ import { clientTariff } from "../data/tariff";
           Meralco resets the rate monthly, so re-check the month above before you quote these numbers.
         </p>
         <p class="text-sm text-ink-700 mt-5 pt-5 border-t border-ink-300/30 leading-relaxed">
-          A <strong>${r.kwp.toFixed(1)} kWp</strong> rooftop system would generate <strong>${Math.round(r.annualKwh).toLocaleString()} kWh/year</strong>.
+          We estimate <strong>${Math.round(r.annualKwh).toLocaleString()} kWh/year</strong> for a <strong>${r.kwp.toFixed(1)} kWp</strong> system. The calculator adjusts a bundled yield of ${PH_KWH_PER_KWP_PER_YEAR} kWh/kWp/yr for the lookup location’s latitude.
         </p>
       </div>
 
@@ -1161,7 +1161,7 @@ import { clientTariff } from "../data/tariff";
 
       <details class="border-t border-ink-300/30 pt-6 text-sm text-ink-500">
         <summary class="list-none cursor-pointer text-xs uppercase tracking-wider font-mono text-ink-500 [&::-webkit-details-marker]:hidden">what this is, what it isn't, and limitations</summary>
-        <p class="mb-2 mt-3"><strong>What this is:</strong> a personal rooftop assessment using free public data (OpenStreetMap building footprints, Esri World Imagery for the satellite view, PVGIS-derived Philippine yield, current Meralco rate, our hand-curated LGU friction table).</p>
+        <p class="mb-2 mt-3"><strong>What this is:</strong> a personal rooftop assessment using free public data (OpenStreetMap building footprints, Esri World Imagery for the satellite view, a bundled yield estimate, the dated Meralco benchmark, our hand-curated LGU friction table).</p>
         <p class="mb-2"><strong>What this isn't:</strong> engineering advice. Talk to a certified installer for a site survey, exact orientation, structural load, and pricing. Estimate accuracy degrades for shaded, multi-story, or unusually-shaped roofs.</p>
         <p>Methodology and limitations on <a href="/methodology" class="no-underline text-accent-steel">/methodology</a>. The neighborhood signal comes from <a href="/map" class="no-underline text-accent-steel">/map</a>.</p>
       </details>

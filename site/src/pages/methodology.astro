@@ -77,7 +77,7 @@ flowchart LR
       <li><strong>Meralco aggregate registry counts</strong> from public reports, refreshed quarterly. See <code>pipeline/meralco_aggregates.json</code>.</li>
       <li><strong>DOE LGU-level net-metering counts</strong> where published.</li>
       <li><strong>LGU permit cost and delay table</strong>: hand-curated, verified rows only. See <code>pipeline/lgu_friction.json</code>. Open a PR to contribute.</li>
-      <li><strong>PVGIS</strong> (European Commission, free) for the homeowner tool's solar potential math.</li>
+      <li><strong>Solar yield</strong> comes from the bundled <a href="/data/tariff.json">calculator assumptions</a>. Both tools adjust it for latitude and multiply by estimated system size. The city calculator uses a representative point, and the roof tool uses the lookup location. Neither queries PVGIS.</li>
     </ul>
 
     <h2 class="text-xl mt-6 mb-2">Reproducibility</h2>
