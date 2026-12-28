@@ -86,7 +86,7 @@ Public satellite imagery and public OSM tagging do not require subject consent u
 - Public web (CC-BY-4.0): aggregated maps, per-building polygons for non-residential.
 - Researchers / press / public-interest organizations: same as public web.
 - LGUs, DOE, NREB, NPC, ICSC, UPD CEEPRRE: same as public web; no privileged channel.
-- Third-party geocoders (Photon, Nominatim, Overpass, PVGIS): see the address typed into the homeowner roof-lookup tool only; SolarMap.PH retains no log of these queries.
+- The roof lookup sends search text to Photon for suggestions and searches, and to Nominatim if needed on submission. Overpass receives coordinates and a search radius. Esri receives imagery bounds. Neither calculator contacts PVGIS. SolarMap.PH retains no log of these queries.
 
 ---
 

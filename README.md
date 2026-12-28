@@ -13,7 +13,7 @@
 
 ![SolarMap.PH map of detected rooftop solar across the Philippines](docs/screenshots/map-hero.gif)
 
-<sub>Real recording of the `/map` page (NCR view). (1) Survey of 515 NCR rooftops across 41 cities (280 high-confidence, 235 below threshold, 87% of high-confidence detections absent from any prior public map of solar [footnote on methodology below], 69.9 MWp aggregate from the 384 buildings the per-roof segmenter localized). (2) Click into Quezon City and the sidebar surfaces 36 high-confidence detections, 27 newly identified, 15.6 MWp installed, plus thumbnails of the three largest installations the model found. (3) Zoom in further and click a single roof: per-building card returns kWp estimate, panel area, classifier confidence, OSM way id, and the link to confirm against the building footprint. v1.1 cross-domain detections (Cebu, Davao, Iloilo, CDO, Legazpi, Calabarzon, Bacolod) appear as steel-blue dots on the same map; zoom out for the country-wide view or use `/map?region=cebu` to deep-link. The roof-lookup tool runs entirely in your browser; the address you type is sent to third-party geocoders directly (Photon, Nominatim, Overpass, Esri tiles, PVGIS) and never to a server we control.</sub>
+<sub>Real recording of the `/map` page (NCR view). (1) Survey of 515 NCR rooftops across 41 cities (280 high-confidence, 235 below threshold, 87% of high-confidence detections absent from any prior public map of solar [footnote on methodology below], 69.9 MWp aggregate from the 384 buildings the per-roof segmenter localized). (2) Click into Quezon City and the sidebar surfaces 36 high-confidence detections, 27 newly identified, 15.6 MWp installed, plus thumbnails of the three largest installations the model found. (3) Zoom in further and click a single roof: per-building card returns kWp estimate, panel area, classifier confidence, OSM way id, and the link to confirm against the building footprint. v1.1 cross-domain detections (Cebu, Davao, Iloilo, CDO, Legazpi, Calabarzon, Bacolod) appear as steel-blue dots on the same map; zoom out for the country-wide view or use `/map?region=cebu` to deep-link. The roof lookup sends search text directly to Photon and, if needed, Nominatim. Overpass receives coordinates and a search radius. Esri receives imagery bounds. The bill and yield calculation stay in your browser.</sub>
 
 ## What's in this repo
 
@@ -341,7 +341,7 @@ SolarMap.PH inputs come from publicly licensed third parties. Cite the upstream 
 - **Segment Anything Model** (Meta, Apache 2.0): rooftop panel segmentation.
 - **CLIP-ViT-L** (OpenAI, MIT): image encoder.
 - **Photon / Komoot**, **Nominatim / OpenStreetMap**, **Overpass API**: geocoding and building-tag lookup in the homeowner tool.
-- **PVGIS** (European Commission JRC): solar irradiance for the payback calculator.
+- **Solar yield** uses the bundled baseline in [tariff.json](site/public/data/tariff.json), adjusted for latitude. Neither calculator queries PVGIS.
 
 ## License
 
