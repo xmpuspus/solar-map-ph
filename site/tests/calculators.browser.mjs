@@ -1,0 +1,163 @@
+// From site/ after pnpm build. Use the runner's Chrome or set CHROMIUM_PATH locally.
+import { after, before, test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { chromium } from 'playwright';
+
+const origin = 'http://localhost';
+const read = file => JSON.parse(readFileSync('dist/data/' + file, 'utf8'));
+const date = read('rooftop_solar_ncr.geojson')._meta.generated_utc.slice(0, 10);
+const tariff = read('tariff.json');
+const pesos = n => '₱' + Math.floor(n).toLocaleString('en-PH');
+const names = ['Taguig', 'Pateros', 'San Juan', 'San Mateo', 'Pasig', 'Pasay'];
+const boundaries = {
+  type: 'FeatureCollection',
+  features: names.map((name, i) => {
+    const x = 121 + i / 10;
+    return {
+      type: 'Feature', properties: { name, psgc_code: String(i), province: 'Fixture' },
+      geometry: { type: 'Polygon', coordinates: [[
+        [x - 0.01, 14.54], [x + 0.01, 14.54], [x + 0.01, 14.56], [x - 0.01, 14.56], [x - 0.01, 14.54],
+      ]] },
+    };
+  }),
+};
+const counts = { rows: [
+  { name: 'Taguig', n_high: 5, n_new_high: 2, high_per_km2: 1, sum_kwp_high: 1250 },
+  { name: 'San Juan', n_high: 0, n_new_high: 0, high_per_km2: 0, sum_kwp_high: 0 },
+] };
+const query = 'Synthetic Plaza';
+const geometry = [[-1, -1], [1, -1], [1, 1], [-1, 1], [-1, -1]].map(([x, y]) =>
+  ({ lon: 121 + x * 0.000042, lat: 14.55 + y * 0.00004 }));
+let browser;
+before(async () => {
+  browser = await chromium.launch(process.env.CHROMIUM_PATH
+    ? { executablePath: process.env.CHROMIUM_PATH } : { channel: 'chrome' });
+});
+after(async () => browser?.close());
+
+async function calculator(t, id, mode = '') {
+  const page = await browser.newPage({ offline: true, serviceWorkers: 'block', locale: 'en-US' });
+  page.setDefaultTimeout(8000);
+  const errors = [], providers = new Set();
+  page.on('pageerror', error => errors.push(error.message));
+  t.after(async () => {
+    await page.close();
+    assert.deepEqual(errors, []);
+    if (id === 'me') assert.equal(providers.size, 0);
+  });
+
+  // No server or passthrough. Only built HTML, scripts, CSS and fonts come from disk.
+  await page.route('**/*', route => {
+    const req = route.request();
+    const url = new URL(req.url());
+    const path = url.pathname;
+    const json = data => route.fulfill({ json: data, headers: { 'Access-Control-Allow-Origin': '*' } });
+    const reject = () => {
+      errors.push('Unexpected request: ' + url.origin + path);
+      return route.abort();
+    };
+    if (url.origin === origin) {
+      if (url.search || req.method() !== 'GET') return reject();
+      if (path === '/' || path === '/me/') return route.fulfill({ path: 'dist' + path + 'index.html' });
+      if (/^\/_astro\/[\w.-]+\.(js|css|woff2)$/.test(path)) return route.fulfill({ path: 'dist' + path });
+      if (path === '/favicon.svg') return route.fulfill({ status: 204 });
+      if (path === '/data/franchise_cities_polygons.geojson') return json(boundaries);
+      if (path === '/data/city_detection_counts.json') {
+        return mode === 'failed' ? route.fulfill({ status: 503 }) : json(counts);
+      }
+      if (/^\/data\/(manifest|case_studies|lgu_friction)\.json$/.test(path)) return json({});
+      if (/^\/data\/(rooftop_solar|per_building_solar|solar_saturation)_ncr\.geojson$/.test(path)) return json({ features: [] });
+      return reject();
+    }
+    providers.add(url.hostname);
+    const payload = url.href + (req.postData() ?? '');
+    if (id !== 'roof' || url.protocol !== 'https:' || /(?:^|\D)8000(?:\D|$)/.test(payload)) return reject();
+    const q = url.searchParams.get('q');
+    if (url.hostname === 'photon.komoot.io' && path === '/api/' && [query, query + ', Philippines'].includes(q)) {
+      return json({ features: mode === 'fallback' ? [] : [
+        { properties: { countrycode: 'PH', name: query }, geometry: { coordinates: [121, 14.55] } },
+      ] });
+    }
+    if (url.hostname === 'nominatim.openstreetmap.org' && path === '/search' && q === query) {
+      return json([{ lat: '14.55', lon: '121', display_name: query }]);
+    }
+    if (payload.includes('Synthetic')) return reject();
+    if (url.hostname === 'overpass-api.de' && path === '/api/interpreter') {
+      const data = new URLSearchParams(req.postData()).get('data');
+      if (req.method() !== 'POST' || !/around:\d+,14\.55,121\)/.test(data)) return reject();
+      return json({ elements: [{ type: 'way', id: 42, tags: { building: 'yes' }, geometry }] });
+    }
+    if (url.hostname === 'services.arcgisonline.com' && url.searchParams.has('bbox')) {
+      return route.fulfill({ contentType: 'image/gif', body: Buffer.from('R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=','base64') });
+    }
+    return reject();
+  });
+  await page.goto(origin + (id === 'me' ? '/me/' : '/'));
+  const result = page.locator('#' + id + '-results');
+  const status = page.locator('#' + id + '-status');
+  // A smaller roof exercises the uncapped city estimate even when counts fail.
+  if (mode === 'failed') await page.fill('#me-roof', '20');
+  async function submit(value, rejection) {
+    await page.fill('#' + id + '-address', value);
+    assert.equal((await result.textContent()).trim(), '');
+    await page.click('#' + id + '-form [type=submit]');
+    if (rejection) {
+      await status.filter({ hasText: rejection }).waitFor();
+      assert.equal((await result.textContent()).trim(), '');
+      return;
+    }
+    await result.waitFor();
+    const text = await result.innerText();
+    assert.match(text, /bundled yield.*latitude/i);
+    assert.ok(text.includes(tariff.yield.kwh_per_kwp_per_year + ' kWh/kWp/yr'));
+    const size = id === 'roof' ? 9.7 : mode === 'failed' ? 3 : 12;
+    // At 14.55° N the fixture's latitude adjustment is +0.15%.
+    const annual = mode === 'failed' ? 3 * 1315 * 1.0015 * tariff.electricity_rate.php_per_kwh : 96000;
+    assert.ok(text.includes('scenario: ' + pesos(annual) + '.'), 'annual no-export estimate');
+    assert.ok(text.includes(pesos(size * tariff.install_cost.php_per_kwp)), 'installation cost');
+    return text;
+  }
+  return { submit, result, providers };
+}
+
+test('city comparison separates dated detections, no entry, zero and rejected selections', async t => {
+  const { submit, result } = await calculator(t, 'me');
+  for (const [city, expected] of [
+    ['Taguig', /5 image tiles.*2 without a nearby OpenStreetMap.*1.3 MWp/s],
+    ['Pateros', /no entry for this city/i],
+    ['San Juan', /0 high-confidence detections.*may still be present/i],
+  ]) {
+    assert.match(await submit(city), /12\.0 kWp/i);
+    const card = result.locator('details').filter({ hasText: 'How your city compares' });
+    await card.locator('summary').click();
+    const text = await card.innerText();
+    assert.ok(text.includes(city) && text.includes('satellite detection layer generated ' + date));
+    assert.match(text, expected);
+    if (city === 'Pateros') assert.doesNotMatch(text, /0 high-confidence|Estimated capacity/);
+  }
+  for (const prefix of ['Pas', 'San']) await submit(prefix, /more than one/i);
+  await submit('Fictionville', /not in this calculator/i);
+});
+
+test('a failed survey load never presents a dated result or a zero', async t => {
+  const { submit, result } = await calculator(t, 'me', 'failed');
+  await submit('Taguig');
+  await result.getByText('How your city compares', { exact: false }).first().click();
+  const text = await result.innerText();
+  assert.match(text, /could not load the city survey/i);
+  assert.doesNotMatch(text, /0 high-confidence|satellite detection layer generated|Estimated capacity/);
+});
+
+for (const mode of ['primary', 'fallback']) {
+  test('roof estimate and provider set with ' + mode + ' geocoding', async t => {
+    const { submit, providers, result } = await calculator(t, 'roof', mode);
+    const text = await submit(query);
+    assert.match(text, /9\.7 kWp/);
+    assert.match(text, /12,775 kWh\/year/);
+    await result.locator('img[alt^="Satellite view"]').evaluate(img => img.decode());
+    const expected = new Set(['photon.komoot.io', 'overpass-api.de', 'services.arcgisonline.com']);
+    if (mode === 'fallback') expected.add('nominatim.openstreetmap.org');
+    assert.deepEqual(providers, expected);
+  });
+}
