@@ -9,7 +9,7 @@ on:
 jobs:
   site:
     name: site (astro)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     defaults:
       run:
@@ -38,6 +38,9 @@ jobs:
 
       - name: Build
         run: pnpm build
+
+      - name: Exercise built calculators offline in Chrome
+        run: node --test tests/calculators.browser.mjs
 
   pipeline:
     name: pipeline (python)
