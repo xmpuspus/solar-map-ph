@@ -793,8 +793,7 @@ import { clientTariff } from "../data/tariff";
     };
   }
 
-  async function run(opts: { address: string; bill: number; presetGeo?: LatLon }) {
-    const status = document.getElementById("roof-status")!;
+  async function run(version: number, opts: { address: string; bill: number; presetGeo?: LatLon }) {
     status.textContent = "Finding your address...";
     // Geolocation or autocomplete picks supply lat/lon directly; otherwise geocode.
     let geo: LatLon | null;
@@ -804,6 +803,7 @@ import { clientTariff } from "../data/tariff";
       geo = { lat: acPicked.lat, lon: acPicked.lon, display_name: addrInput.value };
     } else {
       geo = await geocode(opts.address);
+      if (version !== lookupVersion) return;
     }
     if (!geo) {
       status.textContent = "Couldn't find that address. Try a chip below the field, or type a nearby landmark and pick from the dropdown.";
@@ -813,9 +813,11 @@ import { clientTariff } from "../data/tariff";
     // Both radii share one 20-second deadline, including response body reads.
     const outlineDeadline = AbortSignal.timeout(20_000);
     const buildings = await fetchBuildings(geo.lat, geo.lon, 80, outlineDeadline);
+    if (version !== lookupVersion) return;
     if (!buildings.length) {
       // Try wider radius
       const wider = await fetchBuildings(geo.lat, geo.lon, 200, outlineDeadline);
+      if (version !== lookupVersion) return;
       if (!wider.length) {
         status.textContent = "No building footprints near that address in OSM. Tip: try a more specific street name or a nearby landmark.";
         return;
@@ -850,7 +852,9 @@ import { clientTariff } from "../data/tariff";
 
     status.textContent = "Looking up your neighborhood and LGU...";
     const ctx = await neighborhoodContext([geo.lon, geo.lat]);
+    if (version !== lookupVersion) return;
     const lgu = await lguPermit(ctx.cityComposite?.city ?? null, ctx.cityProvince);
+    if (version !== lookupVersion) return;
 
     // Per-building solar match: did our v2.1 panel-segmentation pipeline place
     // a panel polygon on THIS building?
@@ -1239,6 +1243,7 @@ import { clientTariff } from "../data/tariff";
   }
 
   function pickSuggestion(s: AddressSuggestion) {
+    invalidateLookup();
     acPicked = s;
     addrInput.value = [s.label, s.sub].filter(Boolean).join(", ");
     suggestList.classList.add("hidden");
@@ -1308,6 +1313,7 @@ import { clientTariff } from "../data/tariff";
   // Selecting a sample only fills the form. Submit performs the lookup.
   document.querySelectorAll<HTMLButtonElement>("button[data-fill]").forEach((btn) => {
     btn.addEventListener("click", () => {
+      invalidateLookup();
       addrInput.value = btn.dataset.fill!;
       addrInput.focus();
       acPicked = null;
@@ -1318,34 +1324,48 @@ import { clientTariff } from "../data/tariff";
     });
   });
 
-  // Single entry point for a lookup: guards against double-submit, locks the
-  // buttons + shows a working label, and turns a thrown ServiceError into a
-  // clear "service busy" message (vs the misleading "address not found").
-  let isRunning = false;
-  async function submitLookup(opts: { address: string; bill: number; presetGeo?: LatLon }) {
-    if (isRunning) return;
-    isRunning = true;
-    const results = document.getElementById("roof-results")!;
+  // Only the current input snapshot may publish results or unlock the buttons.
+  let lookupVersion = 0;
+  const submitBtn = document.getElementById("roof-submit") as HTMLButtonElement;
+  const geoBtn = document.getElementById("roof-geo") as HTMLButtonElement;
+  const origLabel = submitBtn.innerHTML;
+  const results = document.getElementById("roof-results")!;
+  const status = document.getElementById("roof-status")!;
+
+  function unlockLookup() {
+    submitBtn.disabled = false;
+    submitBtn.innerHTML = origLabel;
+    geoBtn.disabled = false;
+  }
+
+  function invalidateLookup() {
+    lookupVersion++;
+    status.textContent = "";
     results.replaceChildren();
     results.classList.add("hidden");
-    const submitBtn = document.getElementById("roof-submit") as HTMLButtonElement | null;
-    const geoBtn = document.getElementById("roof-geo") as HTMLButtonElement | null;
-    const status = document.getElementById("roof-status")!;
-    const origLabel = submitBtn ? submitBtn.innerHTML : "";
-    if (submitBtn) { submitBtn.disabled = true; submitBtn.textContent = "Checking your roof…"; }
-    if (geoBtn) geoBtn.disabled = true;
+    if (submitBtn.disabled) unlockLookup();
+  }
+
+  document.getElementById("roof-form")!.addEventListener("input", invalidateLookup);
+
+  async function submitLookup(opts: { address: string; bill: number; presetGeo?: LatLon }) {
+    if (submitBtn.disabled) return;
+    invalidateLookup();
+    const version = lookupVersion;
+    submitBtn.disabled = true;
+    submitBtn.textContent = "Checking your roof…";
+    geoBtn.disabled = true;
     try {
-      await run(opts);
+      await run(version, opts);
     } catch (err) {
+      if (version !== lookupVersion) return;
       status.textContent = (err instanceof ServiceError)
         ? (err.service === "building service"
           ? "The building outline service is unavailable. Try again later or use the city calculator below."
           : "The address search is unavailable. Try again later or use the city calculator below.")
         : "Something went wrong. Try again, or pick a sample address.";
     } finally {
-      isRunning = false;
-      if (submitBtn) { submitBtn.disabled = false; submitBtn.innerHTML = origLabel; }
-      if (geoBtn) geoBtn.disabled = false;
+      if (version === lookupVersion) unlockLookup();
     }
   }
 
@@ -1359,8 +1379,9 @@ import { clientTariff } from "../data/tariff";
   });
 
   // "Use my location": skip typing and geocoding entirely.
-  document.getElementById("roof-geo")?.addEventListener("click", () => {
-    const status = document.getElementById("roof-status")!;
+  geoBtn.addEventListener("click", () => {
+    invalidateLookup();
+    const version = lookupVersion;
     if (!("geolocation" in navigator)) {
       status.textContent = "Your browser can't share location. Type your address instead.";
       return;
@@ -1368,13 +1389,16 @@ import { clientTariff } from "../data/tariff";
     status.textContent = "Getting your location…";
     navigator.geolocation.getCurrentPosition(
       (pos) => {
+        if (version !== lookupVersion) return;
         submitLookup({
           address: "Your location",
           bill: currentBill(),
           presetGeo: { lat: pos.coords.latitude, lon: pos.coords.longitude, display_name: "Your location" },
         });
       },
-      () => { status.textContent = "Couldn't get your location. Type your address instead."; },
+      () => {
+        if (version === lookupVersion) status.textContent = "Couldn't get your location. Type your address instead.";
+      },
       { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 },
     );
   });
@@ -1389,7 +1413,7 @@ import { clientTariff } from "../data/tariff";
     if (fragment.has("address")) incoming.hash = "";
     history.replaceState(null, "", incoming);
   }
-  (document.getElementById("roof-submit") as HTMLButtonElement).disabled = false;
+  submitBtn.disabled = false;
 </script>
 
 <style is:global>

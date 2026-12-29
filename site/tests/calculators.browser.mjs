@@ -203,3 +203,86 @@ for (const mode of ['primary', 'fallback']) {
     assert.deepEqual(providers, expected);
   });
 }
+
+for (const edit of ['address', 'bill', 'sample']) {
+  test(`roof edit clears displayed estimate on ${edit} change`, async t => {
+    const { page, submit, result } = await calculator(t, 'roof');
+    await submit(query);
+    if (edit === 'sample') await page.locator('#roof-form [data-fill]').first().press('Enter');
+    else await page.fill('#roof-' + edit, edit === 'bill' ? '4000' : '');
+    assert.equal(await result.isVisible(), false);
+    assert.equal(await result.textContent(), '');
+    if (edit === 'bill') {
+      await page.click('#roof-submit');
+      await result.waitFor();
+      assert.match(await result.innerText(), /scenario: ₱48,000\./);
+    } else await submit(query);
+  });
+}
+
+// Release exactly one mocked response after the user's next action.
+async function holdRoofResponse(page, path, fail = false) {
+  await page.evaluate(({ path, fail }) => {
+    const json = Response.prototype.json;
+    Response.prototype.json = async function () {
+      const data = await json.call(this);
+      if (new URL(this.url).pathname === path) {
+        Response.prototype.json = json;
+        await new Promise(resolve => { window.resumeRoof = resolve; });
+        if (fail) throw new Error('fixture');
+      }
+      return data;
+    };
+  }, { path, fail });
+}
+
+for (const failure of [false, true]) {
+  test(`roof edit ignores delayed ${failure ? 'outline error' : 'estimate'}`, async t => {
+    const { page, result, status } = await calculator(t, 'roof');
+    await holdRoofResponse(page, failure ? '/api/interpreter' : '/data/lgu_friction.json', failure);
+    await page.fill('#roof-address', query);
+    await page.click('#roof-submit');
+    await page.waitForFunction(() => !!window.resumeRoof);
+    const field = failure ? '#roof-address' : '#roof-bill';
+    await page.fill(field, failure ? '' : '4000');
+    await page.evaluate(() => window.resumeRoof());
+    assert.equal(await status.textContent(), '');
+    assert.equal(await result.isVisible(), false);
+    assert.equal(await page.evaluate(() => document.activeElement.id), field.slice(1));
+    if (failure) await page.fill(field, query);
+    await page.click('#roof-submit');
+    await result.waitFor();
+    assert.ok((await result.innerText()).includes('scenario: ' + pesos(failure ? 96000 : 48000) + '.'));
+  });
+}
+
+test('roof edit and explicit search supersede pending location callbacks', async t => {
+  const { page, result, status, providers } = await calculator(t, 'roof');
+  await holdRoofResponse(page, '/api/');
+  await page.evaluate(() => {
+    navigator.geolocation.getCurrentPosition = (ok, fail) => {
+      window.locate = () => ok({ coords: { latitude: 14.55, longitude: 121 } });
+      window.deny = fail;
+    };
+  });
+  await page.fill('#roof-address', query);
+  await page.waitForFunction(() => !!window.resumeRoof);
+  await page.click('#roof-geo');
+  await page.evaluate(() => window.resumeRoof());
+  await page.locator('#roof-address-suggest [role=option]').first().waitFor();
+  await page.press('#roof-address', 'ArrowDown');
+  await page.press('#roof-address', 'Enter');
+  await page.evaluate(() => window.locate());
+  assert.equal(await status.textContent(), '');
+  assert.equal(await result.isVisible(), false);
+  assert.deepEqual(providers, new Set(['photon.komoot.io']));
+  await page.click('#roof-geo');
+  await page.click('#roof-submit');
+  await result.waitFor();
+  await page.evaluate(() => window.deny());
+  assert.equal(await status.textContent(), '');
+  await page.click('#roof-geo');
+  await page.evaluate(() => window.locate());
+  await result.waitFor();
+  assert.match(await result.innerText(), /Your location/i);
+});
