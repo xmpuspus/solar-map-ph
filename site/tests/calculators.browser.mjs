@@ -286,3 +286,30 @@ test('roof edit and explicit search supersede pending location callbacks', async
   await result.waitFor();
   assert.match(await result.innerText(), /Your location/i);
 });
+
+for (const [id, size] of [['me', 12], ['roof', 9.7]]) {
+  test(id + ' compares simultaneous self-use before the annual bill cap', async t => {
+    const { page, result, submit } = await calculator(t, id);
+    await page.setViewportSize({ width: 375, height: 812 });
+    await submit(id === 'roof' ? query : 'Taguig');
+    const annual = size * 1315 * 1.0015 * tariff.electricity_rate.php_per_kwh;
+    for (const bill of [8000, 30000]) {
+      if (bill !== 8000) {
+        await page.fill('#' + id + '-bill', String(bill));
+        await page.click('#' + id + '-form [type=submit]');
+        await result.waitFor();
+      }
+      const rows = result.locator('[data-self-use]');
+      assert.equal(await rows.count(), 4);
+      for (const [i, percent] of [25, 50, 75, 100].entries()) {
+        const value = annual * percent / 100;
+        const label = percent + '% ' + pesos(Math.min(value, bill * 12)) + (value >= bill * 12 ? ' (bill cap)' : '');
+        assert.equal((await rows.nth(i).innerText()).replace(/\s+/g, ' ').trim(), label);
+      }
+      const summary = rows.first().locator('xpath=ancestor::p');
+      assert.ok(await summary.evaluate(p => p.scrollWidth <= p.clientWidth));
+      assert.match(await summary.innerText(), /used on site as it is generated/i);
+      assert.ok((await summary.innerText()).includes('scenario: ' + pesos(Math.min(annual, bill * 12)) + '.'));
+    }
+  });
+}
