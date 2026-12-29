@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { annualCeiling } from '../src/data/no-export.ts';
+import { annualCeiling, annualSelfUseValue, noExportSummary } from '../src/data/no-export.ts';
 // CI runs this entry point for homeowner calculator checks.
 import './city-survey.test.mjs';
 import './city-selection.test.mjs';
@@ -15,5 +15,27 @@ test('missing or invalid inputs produce no financial scenario', () => {
     assert.equal(annualCeiling(invalid, 15.551, 8000), null);
     assert.equal(annualCeiling(15818, invalid, 8000), null);
     assert.equal(annualCeiling(15818, 15.551, invalid), null);
+  }
+});
+
+test('self-use applies to generation before the bill cap and includes zero', () => {
+  const value = share => annualSelfUseValue(2000, 15, 1500, share);
+  assert.deepEqual([0, 0.25, 0.5, 0.75, 1].map(value), [0, 7500, 15000, 18000, 18000]);
+  assert.equal(value(1), annualCeiling(2000, 15, 1500));
+  for (let i = 1; i <= 100; i++) {
+    assert.ok(value(i / 100) >= value((i - 1) / 100));
+    assert.ok(value(i / 100) <= 18000);
+  }
+});
+
+test('invalid shares or missing calculator inputs cannot produce a self-use amount', () => {
+  for (const bad of [undefined, null, '', '0.5', -1, NaN, Infinity, 1.01]) {
+    assert.equal(annualSelfUseValue(2000, 15, 1500, bad), null);
+  }
+  for (const bad of [undefined, null, '', 0, -1, NaN, Infinity]) {
+    for (const args of [[bad, 15, 1500], [2000, bad, 1500], [2000, 15, bad]]) {
+      assert.equal(annualSelfUseValue(...args, 0), null);
+      assert.doesNotMatch(noExportSummary(...args), /₱|data-self-use|NaN/);
+    }
   }
 });
