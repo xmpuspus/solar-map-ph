@@ -118,7 +118,7 @@ async function calculator(t, id, mode = '') {
     assert.ok(text.includes(pesos(size * tariff.install_cost.php_per_kwp)), 'installation cost');
     return text;
   }
-  return { submit, result, providers };
+  return { page, submit, result, status, providers };
 }
 
 test('city comparison separates dated detections, no entry, zero and rejected selections', async t => {
@@ -139,6 +139,48 @@ test('city comparison separates dated detections, no entry, zero and rejected se
   for (const prefix of ['Pas', 'San']) await submit(prefix, /more than one/i);
   await submit('Fictionville', /not in this calculator/i);
 });
+
+for (const [field, value, size, annual] of [
+  ['roof', '40', '6.0', 96000],
+  ['bill', '4000', '12.0', 48000],
+]) {
+  for (const pending of [false, true]) {
+    test(`editing ${field} invalidates a ${pending ? 'pending' : 'displayed'} city estimate until resubmitted`, async t => {
+      const { page, submit, result, status } = await calculator(t, 'me');
+      const estimate = page.locator('#me-form [type=submit]');
+      if (pending) {
+        // Hold the final fixture response until after the edit, without a timing race.
+        await page.evaluate(() => {
+          const json = Response.prototype.json;
+          Response.prototype.json = async function () {
+            const data = await json.call(this);
+            if (this.url.endsWith('/city_detection_counts.json')) {
+              Response.prototype.json = json;
+              await new Promise(resolve => { window.releaseCounts = resolve; });
+            }
+            return data;
+          };
+        });
+        await page.fill('#me-address', 'Taguig');
+        await estimate.click();
+        await page.waitForFunction(() => !!window.releaseCounts);
+      } else {
+        await submit('Taguig');
+      }
+
+      await page.fill('#me-' + field, value);
+      if (pending) await page.evaluate(() => window.releaseCounts());
+      assert.equal(await result.isVisible(), false);
+      assert.equal(await status.textContent(), '');
+
+      await estimate.click();
+      await result.waitFor();
+      const text = await result.innerText();
+      assert.ok(text.includes('scenario: ' + pesos(annual) + '.'));
+      assert.ok(text.toLowerCase().includes('taguig · ' + size + ' kwp'));
+    });
+  }
+}
 
 test('a failed survey load never presents a dated result or a zero', async t => {
   const { submit, result } = await calculator(t, 'me', 'failed');
