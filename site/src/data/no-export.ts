@@ -1,3 +1,5 @@
+const selfUsePercentages = [25, 50, 75, 100];
+
 /** Theoretical annual retail value of self-consumption, in pesos. */
 export function annualCeiling(generationKwh: number, retailRate: number, monthlyBill: number): number | null {
   return annualSelfUseValue(generationKwh, retailRate, monthlyBill, 1);
@@ -15,7 +17,7 @@ export function noExportSummary(generationKwh: number, retailRate: number, month
   const ceiling = annualCeiling(generationKwh, retailRate, monthlyBill);
   if (ceiling === null) return "A no-export bill estimate requires a valid local tariff, generation estimate and average monthly bill.";
   const pesos = (value: number) => Math.floor(value).toLocaleString("en-PH");
-  const rows = [25, 50, 75, 100].map(percent => {
+  const rows = selfUsePercentages.map(percent => {
     const value = annualSelfUseValue(generationKwh, retailRate, monthlyBill, percent / 100);
     if (value === null) return "";
     return `<span role="listitem" data-self-use><strong>${percent}%</strong> ₱${pesos(value)}${value === monthlyBill * 12 ? " (bill cap)" : ""}</span>`;
@@ -30,4 +32,25 @@ export function noExportSummary(generationKwh: number, retailRate: number, month
     Actual savings depend on seasonal generation, daytime use and the charges on your bill. Payback and 25-year returns require a consumption profile and project costs.
     Export income is excluded. Under <a class="text-accent-steel" href="https://www.meralco.com.ph/residential/energy-solutions/solar-and-renewables/solar-net-metering">Meralco net metering</a>,
     approved participants receive the applicable blended generation cost for eligible exports.`;
+}
+
+export function energySummary(generationKwh: number, monthlyInput: string): string {
+  if (!monthlyInput.trim()) return "";
+  const annual = Number(monthlyInput) * 12;
+  if (!Number.isFinite(annual) || annual < 0 || annual > Number.MAX_SAFE_INTEGER) {
+    return "<p>Enter a valid average monthly consumption in kWh, or leave it blank.</p>";
+  }
+  if (!Number.isFinite(generationKwh) || generationKwh <= 0) return "";
+  const kwh = (value: number) => Math.floor(value).toLocaleString("en-PH") + " kWh";
+  const rows = selfUsePercentages.map(percent => {
+    const limit = Math.min(annual, generationKwh * (percent / 100));
+    return `<span role="listitem"><strong>${percent}%</strong> ${kwh(limit)}</span>`;
+  }).join("");
+  return `<div data-energy class="mt-4 border-t border-ink-300/40 pt-3 text-sm">
+    <p><strong>Annualized billed use: ${kwh(annual)}/year</strong> (monthly average × 12).</p>
+    <p>Maximum solar energy used on site per year at each share of potential generation, limited by billed use:</p>
+    <div role="list" class="grid grid-cols-2 sm:grid-cols-4 gap-2 my-2">${rows}</div>
+    <p>These are theoretical limits. Your home must use the power at the same time the panels generate it.
+    The peso scenarios above use a separate bill cap and do not change with this entry.</p>
+  </div>`;
 }
