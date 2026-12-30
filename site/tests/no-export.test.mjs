@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { annualCeiling, annualSelfUseValue, noExportSummary } from '../src/data/no-export.ts';
+import { annualCeiling, annualSelfUseValue, energySummary, noExportSummary } from '../src/data/no-export.ts';
 // CI runs this entry point for homeowner calculator checks.
 import './city-survey.test.mjs';
 import './city-selection.test.mjs';
@@ -38,4 +38,22 @@ test('invalid shares or missing calculator inputs cannot produce a self-use amou
       assert.doesNotMatch(noExportSummary(...args), /₱|data-self-use|NaN/);
     }
   }
+});
+
+test('energy limits apply the share before capping at annualized billed use', () => {
+  const summary = energySummary(6000, '300');
+  assert.match(summary, /3,600 kWh\/year/);
+  assert.deepEqual([...summary.matchAll(/<\/strong> ([\d,]+) kWh/g)].map(m => m[1]),
+    ['1,500', '3,000', '3,600', '3,600']);
+  assert.doesNotMatch(summary, /₱/);
+  assert.match(energySummary(6000, '0'), /: 0 kWh\/year/);
+  assert.match(energySummary(6000, '200.5'), /2,406 kWh\/year/);
+});
+
+test('blank usage opts out and invalid inputs never create an energy comparison', () => {
+  assert.equal(energySummary(6000, ''), '');
+  for (const bad of ['-1', 'Infinity', 'NaN', '1e309', '1e308', '300kWh']) {
+    assert.match(energySummary(6000, bad), /Enter a valid/);
+  }
+  for (const invalid of [0, -1, NaN, Infinity]) assert.equal(energySummary(invalid, '300'), '');
 });
