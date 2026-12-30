@@ -313,3 +313,43 @@ for (const [id, size] of [['me', 12], ['roof', 9.7]]) {
     }
   });
 }
+
+for (const [id, size] of [['me', 12], ['roof', 9.7]]) {
+  test(id + ' billed kWh limits annual energy independently of peso scenarios', async t => {
+    const { page, submit, result } = await calculator(t, id);
+    await page.setViewportSize({ width: 375, height: 812 });
+    await submit(id === 'roof' ? query : 'Taguig');
+    const pesosBefore = await result.locator('[data-self-use]').allInnerTexts();
+    const energy = result.locator('[data-energy]');
+    assert.equal(await energy.count(), 0);
+    const usage = page.getByLabel(/average monthly billed energy/i);
+    assert.equal(await usage.count(), 1);
+    const button = page.locator('#' + id + '-form [type=submit]');
+    for (const input of ['300', '-1', '0', '']) {
+      await usage.fill(input);
+      assert.equal(await result.isVisible(), false);
+      await button.click();
+      if (input === '-1') {
+        assert.equal(await usage.evaluate(el => el.validity.rangeUnderflow), true);
+        assert.equal(await result.isVisible(), false);
+        continue;
+      }
+      await result.waitFor();
+      assert.deepEqual(await result.locator('[data-self-use]').allInnerTexts(), pesosBefore);
+      if (!input) {
+        assert.equal(await energy.count(), 0);
+        continue;
+      }
+      const annual = Number(input) * 12;
+      assert.ok((await energy.innerText()).includes(annual.toLocaleString('en-PH') + ' kWh/year'));
+      assert.match(await energy.innerText(), /same time/i);
+      assert.ok(await energy.evaluate(el => el.scrollWidth <= el.clientWidth));
+      const rows = energy.getByRole('listitem');
+      assert.equal(await rows.count(), 4);
+      for (const [i, pct] of [25, 50, 75, 100].entries()) {
+        const limit = Math.floor(Math.min(annual, size * 1315 * 1.0015 * pct / 100));
+        assert.equal((await rows.nth(i).textContent()).trim(), pct + '% ' + limit.toLocaleString('en-PH') + ' kWh');
+      }
+    }
+  });
+}
