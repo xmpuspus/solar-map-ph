@@ -22,7 +22,13 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-DATA PRODUCTS (everything under site/public/data/): CC-BY-4.0
+ORIGINAL SOLARMAP.PH DATA PRODUCTS: CC-BY-4.0
+
+Third-party inputs retain their source terms. In particular the rate
+examples in utility-examples.json come from the Philippine DOE Portal.
+See the source links in each file before redistributing source material.
+Solar irradiation observations in solar-climate.json come from the NASA
+Langley Research Center POWER Project, funded by NASA Earth Science Division.
 
 You are free to share and adapt the data for any purpose, including
 commercially, under the following terms:

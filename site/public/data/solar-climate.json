@@ -1,0 +1,181 @@
+{
+  "period": "25-year Meteorological and Solar Monthly & Annual Climatologies (January 2001 - December 2025)",
+  "version": "v2.10.2",
+  "sources": [
+    "SYN1DEG"
+  ],
+  "units": "kW-hr/m^2/day",
+  "parameter": "ALLSKY_SFC_SW_DWN",
+  "accessed": "2026-12-31",
+  "attribution": "NASA Langley Research Center POWER Project, NASA Earth Science Division",
+  "profiles": [
+    {
+      "slug": "ncr",
+      "label": "Greater Metro Manila",
+      "lat": 14.65,
+      "lon": 121.05,
+      "url": "https://power.larc.nasa.gov/api/temporal/climatology/point?parameters=ALLSKY_SFC_SW_DWN&community=RE&longitude=121.05&latitude=14.65&format=JSON",
+      "daily": [
+        3.7217,
+        4.5137,
+        5.2858,
+        6.0802,
+        5.706,
+        5.256,
+        4.7167,
+        4.4518,
+        4.6356,
+        4.1866,
+        3.8023,
+        3.3002
+      ]
+    },
+    {
+      "slug": "cebu",
+      "label": "Cebu Metro",
+      "lat": 10.31,
+      "lon": 123.91,
+      "url": "https://power.larc.nasa.gov/api/temporal/climatology/point?parameters=ALLSKY_SFC_SW_DWN&community=RE&longitude=123.91&latitude=10.31&format=JSON",
+      "daily": [
+        4.0934,
+        4.8077,
+        5.7202,
+        6.2525,
+        5.6887,
+        5.1638,
+        4.8346,
+        4.9579,
+        4.921,
+        4.8082,
+        4.5744,
+        4.0589
+      ]
+    },
+    {
+      "slug": "davao",
+      "label": "Davao City",
+      "lat": 7.1,
+      "lon": 125.6,
+      "url": "https://power.larc.nasa.gov/api/temporal/climatology/point?parameters=ALLSKY_SFC_SW_DWN&community=RE&longitude=125.6&latitude=7.1&format=JSON",
+      "daily": [
+        4.224,
+        4.7981,
+        5.3424,
+        5.6378,
+        5.2706,
+        4.9886,
+        4.9303,
+        5.1283,
+        5.1835,
+        5.005,
+        4.6154,
+        4.3373
+      ]
+    },
+    {
+      "slug": "iloilo",
+      "label": "Iloilo Metro",
+      "lat": 10.72,
+      "lon": 122.56,
+      "url": "https://power.larc.nasa.gov/api/temporal/climatology/point?parameters=ALLSKY_SFC_SW_DWN&community=RE&longitude=122.56&latitude=10.72&format=JSON",
+      "daily": [
+        4.6541,
+        5.395,
+        6.0955,
+        6.4217,
+        5.7386,
+        5.0998,
+        4.7208,
+        4.806,
+        4.8552,
+        4.9442,
+        4.8996,
+        4.4976
+      ]
+    },
+    {
+      "slug": "cdo",
+      "label": "Cagayan de Oro",
+      "lat": 8.48,
+      "lon": 124.65,
+      "url": "https://power.larc.nasa.gov/api/temporal/climatology/point?parameters=ALLSKY_SFC_SW_DWN&community=RE&longitude=124.65&latitude=8.48&format=JSON",
+      "daily": [
+        4.2031,
+        4.8809,
+        5.5723,
+        5.9887,
+        5.4677,
+        5.0506,
+        4.9812,
+        5.1722,
+        5.135,
+        5.0182,
+        4.6915,
+        4.3608
+      ]
+    },
+    {
+      "slug": "legazpi",
+      "label": "Legazpi (Albay)",
+      "lat": 13.14,
+      "lon": 123.74,
+      "url": "https://power.larc.nasa.gov/api/temporal/climatology/point?parameters=ALLSKY_SFC_SW_DWN&community=RE&longitude=123.74&latitude=13.14&format=JSON",
+      "daily": [
+        3.779,
+        4.7578,
+        5.3405,
+        6.0547,
+        5.7533,
+        5.3765,
+        4.8192,
+        4.8322,
+        4.8166,
+        4.4064,
+        4.0394,
+        3.5465
+      ]
+    },
+    {
+      "slug": "calabarzon",
+      "label": "Calabarzon (south of Meralco)",
+      "lat": 13.95,
+      "lon": 121.2,
+      "url": "https://power.larc.nasa.gov/api/temporal/climatology/point?parameters=ALLSKY_SFC_SW_DWN&community=RE&longitude=121.2&latitude=13.95&format=JSON",
+      "daily": [
+        4.0562,
+        4.931,
+        5.7355,
+        6.4106,
+        5.8958,
+        5.3873,
+        4.9694,
+        4.8614,
+        4.9267,
+        4.5823,
+        4.2158,
+        3.6734
+      ]
+    },
+    {
+      "slug": "bacolod",
+      "label": "Bacolod / Negros Occidental",
+      "lat": 10.7,
+      "lon": 122.95,
+      "url": "https://power.larc.nasa.gov/api/temporal/climatology/point?parameters=ALLSKY_SFC_SW_DWN&community=RE&longitude=122.95&latitude=10.7&format=JSON",
+      "daily": [
+        4.6541,
+        5.395,
+        6.0955,
+        6.4217,
+        5.7386,
+        5.0998,
+        4.7208,
+        4.806,
+        4.8552,
+        4.9442,
+        4.8996,
+        4.4976
+      ]
+    }
+  ]
+}

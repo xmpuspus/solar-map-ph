@@ -8,6 +8,9 @@ const origin = 'http://localhost';
 const read = file => JSON.parse(readFileSync('dist/data/' + file, 'utf8'));
 const date = read('rooftop_solar_ncr.geojson')._meta.generated_utc.slice(0, 10);
 const tariff = read('tariff.json');
+const daily = read('solar-climate.json').profiles.find(p => p.slug === 'ncr').daily;
+const yieldPerKwp = daily.reduce((total, n, i) =>
+  total + n * [31,28,31,30,31,30,31,31,30,31,30,31][i] * tariff.yield.performance_percent / 100, 0);
 const pesos = n => '₱' + Math.floor(n).toLocaleString('en-PH');
 const names = ['Taguig', 'Pateros', 'San Juan', 'San Mateo', 'Pasig', 'Pasay'];
 const boundaries = {
@@ -115,11 +118,10 @@ async function calculator(t, id, mode = '') {
     }
     await result.waitFor();
     const text = await result.innerText();
-    assert.match(text, /bundled yield.*latitude/i);
-    assert.ok(text.includes(tariff.yield.kwh_per_kwp_per_year + ' kWh/kWp/yr'));
-    const size = id === 'roof' ? 9.7 : mode === 'failed' ? 3 : 12;
-    // At 14.55° N the fixture's latitude adjustment is +0.15%.
-    const annual = mode === 'failed' ? 3 * 1315 * 1.0015 * tariff.electricity_rate.php_per_kwh : 96000;
+    assert.match(text, /NASA POWER.*Greater Metro Manila/i);
+    assert.ok(text.includes(Math.round(yieldPerKwp) + ' kWh/kWp/yr'));
+    const size = id === 'roof' ? 9.7 : mode === 'failed' ? 2.4 : 9.6;
+    const annual = mode === 'failed' ? 2.4 * yieldPerKwp * tariff.electricity_rate.php_per_kwh : 96000;
     assert.ok(text.includes('scenario: ' + pesos(annual) + '.'), 'annual no-export estimate');
     assert.ok(text.includes(pesos(size * tariff.install_cost.php_per_kwp)), 'installation cost');
     return text;
@@ -134,7 +136,7 @@ test('city comparison separates dated detections, no entry, zero and rejected se
     ['Pateros', /no entry for this city/i],
     ['San Juan', /0 high-confidence detections.*may still be present/i],
   ]) {
-    assert.match(await submit(city), /12\.0 kWp/i);
+    assert.match(await submit(city), /9\.6 kWp/i);
     const card = result.locator('details').filter({ hasText: 'How your city compares' });
     await card.locator('summary').click();
     const text = await card.innerText();
@@ -147,8 +149,8 @@ test('city comparison separates dated detections, no entry, zero and rejected se
 });
 
 for (const [field, value, size, annual] of [
-  ['roof', '40', '6.0', 96000],
-  ['bill', '4000', '12.0', 48000],
+  ['roof', '40', '4.8', 96000],
+  ['bill', '4000', '9.6', 48000],
 ]) {
   for (const pending of [false, true]) {
     test(`editing ${field} invalidates a ${pending ? 'pending' : 'displayed'} city estimate until resubmitted`, async t => {
@@ -202,7 +204,7 @@ for (const mode of ['primary', 'fallback']) {
     const { submit, providers, result } = await calculator(t, 'roof', mode);
     const text = await submit(query);
     assert.match(text, /9\.7 kWp/);
-    assert.match(text, /12,775 kWh\/year/);
+    assert.ok(text.includes(Math.round(9.7 * yieldPerKwp).toLocaleString('en-US') + ' kWh/year'));
     await result.locator('img[alt^="Satellite view"]').evaluate(img => img.decode());
     const expected = new Set(['photon.komoot.io', 'overpass-api.de', 'services.arcgisonline.com']);
     if (mode === 'fallback') expected.add('nominatim.openstreetmap.org');
@@ -262,6 +264,17 @@ for (const failure of [false, true]) {
   });
 }
 
+test('geolocation validates the bill before requesting coordinates', async t => {
+  const { page } = await calculator(t, 'roof');
+  await page.evaluate(() => {
+    navigator.geolocation.getCurrentPosition = () => { document.body.dataset.requested = "yes"; };
+  });
+  await page.fill('#roof-bill', '');
+  await page.click('#roof-geo');
+  assert.equal(await page.getAttribute("body", "data-requested"), null);
+  assert.equal(await page.locator('#roof-bill').evaluate(el => el.validity.valueMissing), true);
+});
+
 test('roof edit and explicit search supersede pending location callbacks', async t => {
   const { page, result, status, providers } = await calculator(t, 'roof');
   await holdRoofResponse(page, '/api/');
@@ -293,12 +306,12 @@ test('roof edit and explicit search supersede pending location callbacks', async
   assert.match(await result.innerText(), /Your location/i);
 });
 
-for (const [id, size] of [['me', 12], ['roof', 9.7]]) {
+for (const [id, size] of [['me', 9.6], ['roof', 9.7]]) {
   test(id + ' compares simultaneous self-use before the annual bill cap', async t => {
     const { page, result, submit } = await calculator(t, id);
     await page.setViewportSize({ width: 375, height: 812 });
     await submit(id === 'roof' ? query : 'Taguig');
-    const annual = size * 1315 * 1.0015 * tariff.electricity_rate.php_per_kwh;
+    const annual = size * yieldPerKwp * tariff.electricity_rate.php_per_kwh;
     for (const bill of [8000, 30000]) {
       if (bill !== 8000) {
         await page.fill('#' + id + '-bill', String(bill));
@@ -320,8 +333,8 @@ for (const [id, size] of [['me', 12], ['roof', 9.7]]) {
   });
 }
 
-for (const [id, size] of [['me', 12], ['roof', 9.7]]) {
-  test(id + ' billed kWh limits annual energy independently of peso scenarios', async t => {
+for (const [id, size] of [['me', 9.6], ['roof', 9.7]]) {
+  test(id + ' billed kWh limits both annual energy and peso scenarios', async t => {
     const { page, submit, result } = await calculator(t, id);
     await page.setViewportSize({ width: 375, height: 812 });
     await submit(id === 'roof' ? query : 'Taguig');
@@ -341,8 +354,9 @@ for (const [id, size] of [['me', 12], ['roof', 9.7]]) {
         continue;
       }
       await result.waitFor();
-      assert.deepEqual(await result.locator('[data-self-use]').allInnerTexts(), pesosBefore);
+      const updated = await result.locator('[data-self-use]').allInnerTexts();
       if (!input) {
+        assert.deepEqual(updated, pesosBefore);
         assert.equal(await energy.count(), 0);
         continue;
       }
@@ -353,7 +367,9 @@ for (const [id, size] of [['me', 12], ['roof', 9.7]]) {
       const rows = energy.getByRole('listitem');
       assert.equal(await rows.count(), 4);
       for (const [i, pct] of [25, 50, 75, 100].entries()) {
-        const limit = Math.floor(Math.min(annual, size * 1315 * 1.0015 * pct / 100));
+        const unrounded = Math.min(annual, size * yieldPerKwp * (pct / 100));
+        const limit = Math.floor(unrounded);
+        assert.equal(updated[i].replace(/\s+/g, ' ').trim(), pct + '% ' + pesos(unrounded * tariff.electricity_rate.php_per_kwh));
         assert.equal((await rows.nth(i).textContent()).trim(), pct + '% ' + limit.toLocaleString('en-PH') + ' kWh');
       }
     }

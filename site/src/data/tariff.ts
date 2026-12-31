@@ -2,6 +2,7 @@
 // site also serves publicly. Same pattern as stats.ts: the number and the month
 // it was read travel together, so prose can never claim "current" about a value
 // nobody has refreshed. Update public/data/tariff.json, not this file.
+import { annualProduction } from "./planning";
 import { readFileSync } from "node:fs";
 
 type RateBlock = {
@@ -25,6 +26,7 @@ type CostBlock = {
 };
 
 type YieldBlock = {
+  performance_percent: number;
   kwh_per_kwp_per_year: number;
   as_of: string;
   basis: string;
@@ -88,7 +90,7 @@ num("electricity_rate", "previous_month_php_per_kwh", 5, 40);
 num("install_cost", "php_per_kwp", 20_000, 200_000);
 num("install_cost", "php_per_kwp_low", 20_000, 200_000);
 num("install_cost", "php_per_kwp_high", 20_000, 200_000);
-num("yield", "kwh_per_kwp_per_year", 800, 2_000);
+num("yield", "performance_percent", 1, 100);
 num("net_metering", "residential_cap_kw", 1, 10_000);
 num("net_metering", "du_decision_working_days", 1, 90);
 num("net_metering", "lgu_electrical_permit_working_days", 1, 90);
@@ -114,7 +116,13 @@ for (const b of ["electricity_rate", "install_cost", "yield", "net_metering"]) {
 
 export const electricityRate: RateBlock = raw.electricity_rate;
 export const installCost: CostBlock = raw.install_cost;
-export const pvYield: YieldBlock = raw.yield;
+const climate = JSON.parse(readFileSync("public/data/solar-climate.json", "utf-8"));
+if (climate.units !== "kW-hr/m^2/day") throw new Error("Check solar-climate.json units");
+const ncr = climate.profiles.find((p: {slug:string}) => p.slug === "ncr");
+export const pvYield: YieldBlock = {
+  ...raw.yield,
+  kwh_per_kwp_per_year: annualProduction(ncr.daily, 1, raw.yield.performance_percent),
+};
 export const netMetering: NetMeteringBlock = raw.net_metering;
 export const lastReviewed: string = raw._last_reviewed;
 
@@ -141,6 +149,7 @@ export const clientTariff = {
   installHigh: installCost.php_per_kwp_high,
   installAsOfLabel: monthLabel(installCost.as_of),
   yieldKwhPerKwpPerYear: pvYield.kwh_per_kwp_per_year,
+  performancePercent: pvYield.performance_percent,
   netMeteringCapKw: netMetering.residential_cap_kw,
   duDecisionWorkingDays: netMetering.du_decision_working_days,
   netMeteringAsOfLabel: monthLabel(netMetering.as_of),

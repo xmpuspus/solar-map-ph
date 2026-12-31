@@ -16,7 +16,7 @@ const sections = [
   {
     title: "How accurate is the detection model?",
     body:
-      "F1 = 0.870 (precision 95.9%, recall 79.7%) at threshold 0.85 on an honest 20% held-out source-disjoint split. Calibration is Platt sigmoid on the same holdout. Detection counts are presented with their tier (high-confidence vs candidate); the calibration curve and per-tile confidence are visible in the data files. Expect roughly 1 in 25 high-confidence detections to be a false positive at this threshold.",
+      "F1 = 0.870 (precision 95.9%, recall 79.7%) at threshold 0.85 on an honest 20% held-out source-disjoint split. Calibration is Platt sigmoid on the same holdout. Detection counts are presented with their tier (high-confidence vs candidate); the calibration curve and per-tile confidence are visible in the data files. Those scores describe the NCR holdout. Field precision and performance in other regions may differ.",
   },
   {
     title: "Why might detections look 'off'?",
@@ -41,7 +41,12 @@ const sections = [
   {
     title: "What's the difference between the map and the homeowner tool?",
     body:
-      "The map is a research survey: aggregated detection counts and per-building polygons for non-residential roofs across NCR and surrounding cities. The homeowner tool is a free calculator that runs in your browser: type your address, see your specific roof on satellite, get a kWp estimate, an illustrative annual no-export scenario, and a check against published LGU permit data. The tool doesn't query our map; it uses Photon and Nominatim for address searches, Overpass for building outlines, and Esri for imagery. The browser adjusts a bundled yield estimate for latitude. Neither calculator queries PVGIS.",
+      "The map displays likely solar in imagery. The address tool uses Photon and Nominatim for search, Overpass for building outlines and Esri for imagery. It also reads published survey data. Use the <a href='/me'>city calculator</a> without sending a street address or <a href='/compare'>compare quotes</a> with your utility rate and daytime demand. All three use bundled NASA POWER sunlight data.",
+  },
+  {
+    title: "Why does my roof estimate differ from my quote comparison?",
+    body:
+      "The roof estimate uses a share of potential annual generation. The comparison applies a share of monthly household demand during solar hours. Fixed charges, shading, actual hourly consumption and any approved export credits can change the result. See the <a href='/methodology#planner'>worked example</a>.",
   },
   {
     title: "Is the homeowner tool tracking me?",
@@ -51,7 +56,7 @@ const sections = [
   {
     title: "Can I use this data for journalism or research?",
     body:
-      "Yes, under CC-BY-4.0. Cite as: <code class='text-sm'>SolarMap.PH (YYYY-QN), https://github.com/xmpuspus/solar-map-ph</code>. For a methodology summary suitable for a press piece, see <a class='text-accent-steel no-underline' href='/methodology'>/methodology</a>. The data, the model weights, the training embeddings, and the full reproducibility chain are public.",
+      "Original survey data is available under CC BY 4.0. Third-party inputs retain source terms. Cite as: <code class='text-sm'>SolarMap.PH (YYYY-QN), https://github.com/xmpuspus/solar-map-ph</code>. For a methodology summary suitable for a press piece, see <a class='text-accent-steel no-underline' href='/methodology'>/methodology</a>. The data, the model weights, the training embeddings, and the full reproducibility chain are public.",
   },
   {
     title: "How often does this update?",

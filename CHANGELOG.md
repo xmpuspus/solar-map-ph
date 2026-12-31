@@ -4,6 +4,12 @@ All notable changes to SolarMap.PH are documented here. The format follows [Keep
 
 ## [Unreleased]
 
+- Compare two solar quotes with monthly sunlight, daytime use, dated utility examples and optional export credits. Print a brief or download both monthly series.
+- Use billed kWh to limit peso estimates and apply the same roof-space calculation to mapped and entered areas.
+- Distinguish unavailable survey coverage from measured zero. Hide the close-up outline if only wider imagery loads.
+- Compare eight survey areas, switch areas on the map and download a dated CSV. Count Greater Metro Manila municipalities separately from regional layers.
+- Replace the undocumented latitude adjustment with monthly NASA POWER profiles. See the [calculation and data refresh guide](docs/research/solar-planning-2026-12.md).
+
 ## [1.2.0] - 2026-05-15 - Cross-domain gap-closing: clf_v5, per-domain calibration, honest attribution
 
 The v1.1 cross-domain regions shipped uncalibrated. v1.2 closes that gap. It

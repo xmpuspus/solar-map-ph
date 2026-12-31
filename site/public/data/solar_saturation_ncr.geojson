@@ -65106,9 +65106,10 @@
    "growing_kwp_min": 50
   },
   "interpretation": {
-   "early": "Few or no detected installs in 300m. You'd be a pioneer \u2014 fast approval likely.",
-   "growing": "Adoption climbing in 300m. Expect more attention from Meralco engineers.",
-   "saturated": "High solar density in 300m. Your installer should request a hosting-capacity check before sizing."
+   "early": "Lower detection density within the survey radius.",
+   "growing": "Intermediate detection density or estimated capacity within the survey radius.",
+   "saturated": "Higher detection density or estimated capacity within the survey radius.",
+   "limits": "The survey cannot show adoption trends, feeder capacity or likelihood of approval."
   },
   "sources": {
    "tile_level": "site/public/data/rooftop_solar_ncr.geojson",

@@ -1,0 +1,199 @@
+---
+import { readFileSync } from "node:fs";
+import Base from "../layouts/Base.astro";
+import { electricityRate, installCost, monthLabel, pvYield } from "../data/tariff";
+
+type Profile = { slug: string; label: string; url: string; daily: number[] };
+type Rate = { name: string; as_of: string; php_per_kwh: number };
+const climate = JSON.parse(readFileSync("public/data/solar-climate.json", "utf8"));
+const profiles: Profile[] = climate.profiles;
+const doe = JSON.parse(readFileSync("public/data/utility-examples.json", "utf8"));
+const rates: Rate[] = [{ name: "Meralco", ...electricityRate }, ...doe.rates];
+if (rates.some(r => !Number.isFinite(r.php_per_kwh) || r.php_per_kwh <= 0 || !/^\d{4}-(0[1-9]|1[0-2])$/.test(r.as_of))) {
+  throw new Error("Invalid utility example. Verify the month and positive rate.");
+}
+const months = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+const quotes = ["A", "B"];
+const metrics = [
+  ["pricePer", "Installed cost per kWp"], ["generated", "Potential generation"],
+  ["used", "Used at home"], ["surplus", "Surplus energy"], ["avoided", "Grid purchases avoided"],
+  ["credited", "Export credit applied"], ["value", "Annual bill reduction"], ["years", "Simple payback"],
+];
+---
+<Base title="Compare solar quotes · SolarMap.PH" pathname="/compare" description="Compare two Philippine rooftop solar quotes with local sunlight, daytime electricity use, your bill and optional export credits. Print or download the monthly estimates.">
+  <article id="planner" class="max-w-6xl mx-auto px-4 sm:px-6 pt-7 pb-10">
+    <div class="flex flex-wrap justify-between gap-3 items-end mb-6">
+      <div>
+        <h1 class="text-3xl sm:text-4xl mb-2">Compare solar quotes</h1>
+        <p class="text-ink-500">Change either example to match a quote. Your inputs stay in this browser.</p>
+      </div>
+      <div class="actions flex flex-wrap gap-2">
+        <button type="button" id="reset">Reset examples</button>
+        <button type="button" id="csv" disabled>Download CSV</button>
+        <button type="button" id="print" class="btn" disabled>Print brief</button>
+      </div>
+    </div>
+    <noscript>Enable JavaScript to calculate the two quotes.</noscript>
+    <form id="compare-form" autocomplete="off" class="grid items-start gap-6 lg:grid-cols-[21rem_1fr]">
+      <section class="settings space-y-4">
+        <h2>Electricity at home</h2>
+        <div class="pair">
+          <label>Monthly bill (₱)<input type="number" id="bill" required min="1" max="1000000" step="any" value="5000" /></label>
+          <label>Monthly kWh<input type="number" id="kwh" min="0" max="100000" step="any" placeholder="Optional" /></label>
+        </div>
+        <p id="usage-note" class="note"></p>
+        <label>Utility rate example
+          <select id="utility">
+            {rates.map((r, i) => <option value={i} data-rate={r.php_per_kwh}>{r.name} · {monthLabel(r.as_of)}</option>)}
+            <option value="manual">My own rate</option>
+          </select>
+        </label>
+        <p id="rate-date" class="note"></p>
+        <div class="pair">
+          <label>Rate (₱/kWh)<input id="rate" required type="number" min="0.01" max="100" step="any" value={electricityRate.php_per_kwh} /></label>
+          <label>Roof area (m²)<input id="area" type="number" min="0.1" max="1000000" step="any" placeholder="Optional" /></label>
+        </div>
+        <label for="daytime" class="flex justify-between">Usage during solar hours <output for="daytime" id="day-label">50%</output></label>
+        <input type="range" id="daytime" min="0" max="100" step="5" value="50" aria-describedby="day-note"/>
+        <p id="day-note" class="note">Estimate the share of your household demand that coincides with generation. Try a lower share for days away from home.</p>
+        <label>Sunlight reference
+          <select id="sun">{profiles.map(p => <option value={p.slug} data-daily={JSON.stringify(p.daily)} data-url={p.url}>{p.label}</option>)}</select>
+        </label>
+        <p class="note"><a id="climate-link" href={profiles[0].url}>NASA POWER monthly averages</a> for a regional point. Choose your utility separately.</p>
+        <label class="flex items-center gap-2"><input type="checkbox" id="export" /> Include approved export credits</label>
+        <label id="credit-field" hidden>Export rate (₱/kWh)<input type="number" disabled id="credit" min="0.01" max="100" step="any" required placeholder="From your utility" /></label>
+        <p id="export-note" class="note">Zero export value. Only use a credit rate confirmed by your utility.</p>
+        <label>Performance ratio (%)<input id="performance" type="number" required min="1" max="100" step="any" value={pvYield.performance_percent} /></label>
+        <p class="note">{pvYield.performance_percent}% is an editable example for system losses. Confirm shade, orientation and output with your installer.</p>
+        <a href="#estimates" class="lg:hidden btn">Jump to comparison ↓</a>
+      </section>
+      <section class="min-w-0" id="estimates">
+        <div class="pair">
+          {quotes.map((letter, i) => (
+            <fieldset>
+              <legend>Quote {letter}</legend>
+              <label>Size (kWp)<input id={"size" + letter} type="number" required min="0.1" max="100" step="any" value={i ? 5 : 3} /></label>
+              <label>All-in price (₱)<input id={"price" + letter} type="number" required min="1" max="100000000" step="any" value={(i ? 5 : 3) * installCost.php_per_kwp} /></label>
+            </fieldset>
+          ))}
+        </div>
+        <p class="note my-3">Enter the full installed price before financing. Examples use <a href={installCost.source_url}>₱{installCost.php_per_kwp.toLocaleString("en-PH")}/kWp</a> from {monthLabel(installCost.as_of)}, excluding batteries.</p>
+        <p id="problem" role="alert" class="text-accent-coral-dark font-medium"></p>
+        <div id="comparison" hidden>
+          <div class="insight" role="status" aria-atomic="true">
+            <h2 id="difference"></h2>
+            <p id="detail"></p>
+            <p id="fit"></p>
+          </div>
+          <table id="annual">
+            <caption class="sr-only">First year comparison</caption>
+            <thead><tr><th scope="col">First year</th><th scope="col">Quote A</th><th scope="col">Quote B</th></tr></thead>
+            <tbody>{metrics.map(([key, label]) => (
+              <tr data-metric={key}><th scope="row">{label}</th><td></td><td></td></tr>
+            ))}</tbody>
+          </table>
+          <h2 class="mt-6">Monthly generation in kWh</h2>
+          <p id="season" class="note mt-1"></p>
+          <div class="chart" aria-hidden="true">
+            {months.map(m => <div><div><i></i><i></i></div><span>{m}</span></div>)}
+          </div>
+          <p class="flex gap-6 justify-center text-xs mb-4"><span><b></b> Quote A</span><span><b class="second"></b> Quote B</span></p>
+          <details id="monthly">
+            <summary>Monthly energy and peso amounts</summary>
+            {quotes.map(letter => (
+              <table id={"months" + letter}>
+                <caption>Quote {letter} · kWh and bill reduction</caption>
+                <thead><tr><th>Month</th><th>Solar</th><th>Used</th><th>Surplus</th><th>₱</th></tr></thead>
+                <tbody>{months.map(m => <tr><th scope="row">{m}</th><td></td><td></td><td></td><td></td></tr>)}</tbody>
+              </table>
+            ))}
+          </details>
+          <p class="note mt-3">This screening estimate treats all matching daytime demand as usable. Hourly mismatch and fixed charges can reduce savings. Simple payback divides price by first-year bill reduction. It excludes loans, upkeep, degradation and equipment replacement.</p>
+        </div>
+      </section>
+    </form>
+    <div class="grid md:grid-cols-2 gap-6 mt-8 pt-6 border-t border-ink-300/40 text-sm leading-relaxed">
+      <section>
+        <h2 class="mb-2">Before you sign</h2>
+        <ul class="list-disc pl-5 space-y-2">
+          <li>Ask for monthly generation and hourly self-use estimates based on your meter data. Confirm panel layout, shade, roof condition and inverter rating.</li>
+          <li>Check whether each price covers permits, protection devices, grid connection, labor, warranties and monitoring.</li>
+          <li>Confirm your utility’s <a href="/safety#reg">own-use requirements</a> or <a href="https://www.meralco.com.ph/residential/energy-solutions/solar-and-renewables/re-net-metering-application">Meralco net-metering application</a> before relying on export credits.</li>
+        </ul>
+      </section>
+      <section>
+        <h2 class="mb-2">Where the numbers come from</h2>
+        <p class="mb-2">{climate.attribution}. POWER Climatology API {climate.version}, retrieved {climate.accessed}. {climate.period}. <a href="/data/solar-climate.json">Sunlight data</a></p>
+        <p>{doe.basis} Accessed {doe.accessed}. <a href={doe.source_url}>DOE rates</a> · <a href={electricityRate.source_url}>Meralco 200 kWh benchmark</a>. Replace average rates with the applicable cost of avoided purchases when available.</p>
+        <p class="mt-3"><a href="/methodology#planner">Calculation and limits</a> · <a href="/regions">Survey coverage</a></p>
+      </section>
+    </div>
+  </article>
+</Base>
+
+<script>
+  import "../data/compare";
+</script>
+
+<style>
+  #planner { --line: rgb(var(--ink-300) / .45); }
+  h2,legend { font-size:1.14rem; font-weight:600; letter-spacing:-.025em }
+  .settings { border:1px solid var(--line); background:rgb(var(--surface)); padding:1.2rem; border-radius:.7rem }
+  .note { font-size:.8rem; line-height:1.48; color:rgb(var(--ink-500)) }
+  .pair { display:grid; gap:.8rem; grid-template-columns:repeat(2,minmax(0,1fr)) }
+  fieldset { padding:.65rem 1rem 1rem; background:rgb(var(--surface)); border:1px solid var(--line); border-radius:.6rem; min-width:0 }
+  legend { padding:0 .35rem; color:rgb(var(--accent-steel)) }
+  fieldset + fieldset legend { color:rgb(var(--accent-coral-dark)) }
+  label { display:block; font-size:.84rem; font-weight:500; color:rgb(var(--ink-700)) }
+  label.flex { display:flex }
+  label[hidden] { display:none }
+  fieldset label + label { margin-top:.6rem }
+  input,select { width:100%; min-width:0; font:inherit; margin-top:.3rem; font-variant-numeric:tabular-nums; padding:.55rem; border:1px solid rgb(var(--ink-300)); border-radius:.3rem; height:2.7rem }
+  input[type=number] { font-family:"JetBrains Mono Variable",monospace; font-size:.96rem; font-weight:400 }
+  input[type=checkbox] { width:1.1rem; height:1.1rem; margin:0 }
+  input[type=range] { padding:0; display:block; border:0; height:1.3rem; margin:.45rem 0 }
+  input { accent-color:rgb(var(--accent-steel)) }
+  output { font-weight:700; color:rgb(var(--accent-steel)) }
+  button { font-size:.82rem; padding:.55rem .8rem; border:1px solid var(--line); border-radius:.4rem }
+  button:disabled { opacity:.55 }
+  button:hover:not(:disabled) { border-color:rgb(var(--ink-700)) }
+  .insight { border-left:4px solid rgb(var(--accent-steel)); padding:.9rem 1rem; margin:1rem 0; background:rgb(var(--accent-steel) / .09) }
+  .insight p { font-size:.87rem; margin-top:.25rem }
+  #fit { font-weight:500; color:rgb(var(--accent-coral-dark)) }
+  table { width:100%; font-size:.88rem; font-variant-numeric:tabular-nums; border-collapse:collapse }
+  td,th { padding:.52rem .3rem; text-align:right; border-bottom:1px solid var(--line) }
+  th:first-child { text-align:left }
+  tbody th { font-weight:400; color:rgb(var(--ink-700)) }
+  tr[data-metric="value"] > *,tr[data-metric="years"] > * { font-weight:650; color:rgb(var(--ink-900)) }
+  .chart { display:flex; gap:2%; margin:1rem 0 .5rem; font-size:.72rem; color:rgb(var(--ink-500)) }
+  .chart > div { flex:1; text-align:center; min-width:0 }
+  .chart > div > div { display:flex; justify-content:center; height:95px; gap:2px; align-items:end; border-bottom:1px solid var(--line) }
+  i,b { display:inline-block; background:rgb(var(--accent-steel)); width:35%; border-radius:2px 2px 0 0 }
+  i + i,b.second { background:rgb(var(--accent-coral)) }
+  b { width:.6rem; height:.6rem }
+  summary { cursor:pointer; font-size:.9rem; padding:.6rem 0; font-weight:500; color:rgb(var(--accent-steel)) }
+  caption { text-align:left; margin-top:1rem; font-weight:600 }
+  @media (max-width:560px) {
+    .pair { gap:.45rem }
+    fieldset { padding:.45rem .55rem .7rem }
+    label { font-size:.78rem }
+    input[type=number],select { font-size:1rem; padding:.4rem }
+    table { font-size:clamp(.69rem,3.2vw,.82rem); overflow-wrap:anywhere }
+    td,th { padding:.55rem .12rem }
+    #annual th:first-child { width:38% }
+    .chart { font-size:.6rem; gap:1% }
+  }
+  @media print {
+    :global(header),:global(footer),.actions,summary,.settings a.btn { display:none !important }
+    #planner { padding:0; font-size:10pt; color-scheme:light; color:#10151c; --ink-900:11 18 32; --ink-700:34 50 74; --ink-500:68 81 112; --surface:255 255 255; --accent-steel:58 110 165; --accent-coral-dark:168 67 30 }
+    :global(body) { background:white !important }
+    #daytime,#utility { display:none }
+    input[type=checkbox] { appearance:auto; }
+    #compare-form { grid-template-columns:34% 1fr; gap:1rem }
+    .settings { padding:.4rem }
+    label,.note,table,.insight p { font-size:8pt }
+    input,select,input[type=number] { height:auto; padding:.1rem; font-size:9pt; appearance:none }
+    .chart,i,b { print-color-adjust:exact }
+    table,fieldset,section:last-child > h2 { break-inside:avoid }
+  }
+</style>

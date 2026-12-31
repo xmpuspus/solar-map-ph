@@ -52,7 +52,7 @@ import { clientTariff } from "../data/tariff";
         min="500"
         max="100000"
         value="8000"
-        step="100"
+        step="any"
         class="w-full border border-ink-300 rounded-md px-3 py-2 text-sm bg-surface font-mono tabular-nums"
       />
       <p class="text-xs text-ink-500">Enter an average month to set the annual spending limit.</p>
@@ -60,7 +60,7 @@ import { clientTariff } from "../data/tariff";
     <BilledEnergy id="roof-kwh" />
   </div>
   <div class="flex flex-wrap items-center gap-x-4 gap-y-2 justify-between">
-    <div class="flex items-center gap-3">
+    <div class="flex flex-wrap items-center gap-3">
       <button type="submit" id="roof-submit" disabled class="btn">Estimate roof capacity &rarr;</button>
       <button type="button" id="roof-geo" class="inline-flex items-center gap-1.5 min-h-[44px] text-xs font-mono uppercase tracking-wider text-accent-steel hover:text-ink-900 no-underline">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="10" r="3"/><path d="M12 2a8 8 0 0 0-8 8c0 5.25 8 12 8 12s8-6.75 8-12a8 8 0 0 0-8-8z"/></svg>
@@ -69,10 +69,6 @@ import { clientTariff } from "../data/tariff";
     </div>
     <span id="roof-status" role="status" aria-live="polite" class="text-sm text-ink-500"></span>
   </div>
-  <div class="flex flex-wrap gap-x-4 gap-y-2 text-sm text-accent-steel">
-    <a href="/compare">Compare systems without an address</a>
-    <a href="/me/">Estimate by city</a>
-  </div>
   <noscript>Enable JavaScript to look up a roof.</noscript>
 </form>
 
@@ -80,6 +76,7 @@ import { clientTariff } from "../data/tariff";
 
 <script>
   import { citySurvey } from "../data/city-survey";
+  import { roofLimit } from "../data/planning";
   import { energySummary, noExportSummary } from "../data/no-export";
   const billedEnergy = document.getElementById("roof-kwh") as HTMLInputElement;
   import area from "@turf/area";
@@ -116,6 +113,7 @@ import { clientTariff } from "../data/tariff";
     installHigh: number;
     installAsOfLabel: string;
     yieldKwhPerKwpPerYear: number;
+    performancePercent: number;
     netMeteringCapKw: number;
     duDecisionWorkingDays: number;
     netMeteringAsOfLabel: string;
@@ -128,7 +126,6 @@ import { clientTariff } from "../data/tariff";
   const INSTALL_COST_LOW = TARIFF.installLow;
   const INSTALL_COST_HIGH = TARIFF.installHigh;
 
-  const KWP_PER_M2 = 0.15;
 
   const PH_KWH_PER_KWP_PER_YEAR = TARIFF.yieldKwhPerKwpPerYear;
 
@@ -379,11 +376,6 @@ import { clientTariff } from "../data/tariff";
     return `M ${pts.join(" L ")} Z`;
   }
 
-  function estimateAnnualKwh(lat: number, kwp: number): number {
-    const adjust = 1 + (14.65 - lat) * 0.015;
-    return kwp * PH_KWH_PER_KWP_PER_YEAR * adjust;
-  }
-
   function fmtCurrency(n: number, compact = false): string {
     if (compact && n >= 1_000_000) return `₱${(n / 1_000_000).toFixed(2)}M`;
     if (compact && n >= 1000) return `₱${(n / 1000).toFixed(0)}K`;
@@ -615,9 +607,8 @@ import { clientTariff } from "../data/tariff";
 
     status.textContent = "Estimating solar capacity...";
     // Use 80% of roof for panels (gaps between rows, walkable space, gutters)
-    const usableRoofM2 = building.areaM2 * 0.8;
-    const kwp = Math.round(usableRoofM2 * KWP_PER_M2 * 10) / 10;
-    const annualKwh = estimateAnnualKwh(geo.lat, kwp);
+    const kwp = roofLimit(building.areaM2);
+    const annualKwh = kwp * PH_KWH_PER_KWP_PER_YEAR;
     const installCost = kwp * INSTALL_COST_PHP_PER_KWP;
 
     status.textContent = "Looking up your neighborhood and LGU...";
@@ -767,7 +758,7 @@ import { clientTariff } from "../data/tariff";
 
       <div class="border border-ink-300/40 bg-surface p-6 md:p-8 mb-8">
         <p class="text-xs uppercase tracking-wider text-ink-500 font-mono mb-3">if you went solar</p>
-        <p>${noExportSummary(r.annualKwh, r.cityComposite ? MERALCO_RATE_PHP_PER_KWH : 0, r.monthlyBill)}</p>
+        <p>${noExportSummary(r.annualKwh, r.cityComposite ? MERALCO_RATE_PHP_PER_KWH : 0, r.monthlyBill, billedEnergy.value)}</p>
         ${energySummary(r.annualKwh, billedEnergy.value)}
         <p class="mt-3">Estimated installation cost: ${fmtCurrency(r.installCost)}.</p>
         <p class="text-xs text-ink-500 mt-4 leading-relaxed">
@@ -778,7 +769,7 @@ import { clientTariff } from "../data/tariff";
           Meralco resets the rate monthly, so re-check the month above before you quote these numbers.
         </p>
         <p class="text-sm text-ink-700 mt-5 pt-5 border-t border-ink-300/30 leading-relaxed">
-          We estimate <strong>${Math.round(r.annualKwh).toLocaleString()} kWh/year</strong> for a <strong>${r.kwp.toFixed(1)} kWp</strong> system. The calculator adjusts a bundled yield of ${PH_KWH_PER_KWP_PER_YEAR} kWh/kWp/yr for the lookup location’s latitude.
+          We estimate <strong>${Math.round(r.annualKwh).toLocaleString()} kWh/year</strong> for a <strong>${r.kwp.toFixed(1)} kWp</strong> system. NASA POWER sunlight for Greater Metro Manila at ${TARIFF.performancePercent}% performance gives ${Math.round(PH_KWH_PER_KWP_PER_YEAR)} kWh/kWp/yr. Choose another regional reference in the quote comparison. <a href="/methodology#planner">Calculation</a>.
         </p>
       </div>
 
@@ -1101,7 +1092,8 @@ import { clientTariff } from "../data/tariff";
   geoBtn.addEventListener("click", () => {
     invalidateLookup();
     const version = lookupVersion;
-    if (!billedEnergy.reportValidity()) return;
+    const billInput = document.getElementById("roof-bill") as HTMLInputElement;
+    if (!billInput.reportValidity() || !billedEnergy.reportValidity()) return;
     if (!("geolocation" in navigator)) {
       status.textContent = "Your browser can't share location. Type your address instead.";
       return;

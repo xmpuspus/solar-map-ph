@@ -7,12 +7,12 @@ import { electricityRate, pvYield, monthLabel } from "../data/tariff";
   <section class="max-w-2xl mx-auto px-6 pt-12 pb-2">
     <h1 class="text-3xl md:text-4xl mb-4 leading-tight">What could rooftop solar offset in your city?</h1>
     <p class="text-ink-700 leading-relaxed">
-      Explore an illustrative annual no-export scenario. The math uses a bundled yield baseline adjusted for latitude
-      (~{pvYield.kwh_per_kwp_per_year} kWh/kWp/yr) and Meralco’s benchmark for a typical home using 200 kWh per month,
+      Estimate potential generation without sharing your street address. We use Greater Metro Manila sunlight from NASA POWER
+      ({Math.round(pvYield.kwh_per_kwp_per_year)} kWh/kWp/yr at {pvYield.performance_percent}% performance) and Meralco’s benchmark for a typical home using 200 kWh per month,
       ₱{electricityRate.php_per_kwh.toFixed(4)}/kWh as of {monthLabel(electricityRate.as_of)}
       (<a href={electricityRate.source_url} rel="noopener" class="no-underline text-accent-steel">source</a>).
       Where available, compare your city’s satellite detections and see verified local permit costs.
-      The survey cannot tell us how many systems are installed or approved today. All math runs locally in your browser. Nothing about you is sent anywhere.
+      The survey cannot tell us how many systems are installed or approved today. All math runs locally in your browser. For other regions or your own rate, <a href="/compare">compare quotes</a>.
     </p>
   </section>
 

@@ -1,25 +1,8 @@
-"""Compute NCR-wide solar saturation index.
+"""Count image detections within 300 m of each 240 m survey cell center.
 
-For each 240m grid cell across the NCR scan extent, compute:
-  - n_panels_high      : high-confidence detected installs within 300m
-  - n_panels_candidate : candidate detected installs within 300m
-  - sum_kwp_installed  : sum of kwp_estimate for matched per-building features within 300m
-  - n_buildings_solar  : unique OSM buildings with detected panels within 300m
-  - tier               : "early" | "growing" | "saturated"
-
-Tiering:
-  early      : 0-2 high-conf installs and < 50 kWp total within 300m
-  growing    : 3-7 high-conf installs OR 50-300 kWp within 300m
-  saturated  : 8+ high-conf installs OR > 300 kWp within 300m
-
-The 300 kWp threshold approximates 50% of a typical 50 kVA / ~40 kW PH residential
-LV transformer's daytime hosting capacity (Meralco engineers run hosting-capacity
-studies above ~15% feeder penetration; 300 kWp on a single residential feeder is
-already well past that). The panel-count threshold captures cases where many
-small installs accumulate.
-
-Output: site/public/data/solar_saturation_ncr.geojson
-  FeatureCollection of Polygon cells, each ~240m square in lon/lat.
+The legacy tier names are bins of high-tier imagery counts and estimated
+capacity. They carry no information about transformers or utility approvals.
+Empty cells are omitted. Preserve the index date when only updating metadata.
 """
 
 from __future__ import annotations
@@ -50,6 +33,12 @@ SATURATED_PANELS = 8
 SATURATED_KWP = 300
 GROWING_PANELS = 3
 GROWING_KWP = 50
+INTERPRETATION = {
+    "early": "Lower detection density within the survey radius.",
+    "growing": "Intermediate detection density or estimated capacity within the survey radius.",
+    "saturated": "Higher detection density or estimated capacity within the survey radius.",
+    "limits": "The survey cannot show adoption trends, feeder capacity or likelihood of approval.",
+}
 
 
 def haversine_m(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
@@ -83,6 +72,11 @@ def tier_for(n_high: int, kwp: float) -> str:
 
 
 def main() -> int:
+    if sys.argv[1:] == ["--refresh-labels"]:
+        snapshot = json.loads(OUT.read_text())
+        snapshot["_meta"]["interpretation"] = INTERPRETATION
+        OUT.write_text(json.dumps(snapshot, indent=1))
+        return 0
     if not TILE_LEVEL.exists():
         print(f"[sat] missing {TILE_LEVEL}", file=sys.stderr)
         return 1
@@ -219,11 +213,7 @@ def main() -> int:
                 "growing_panels_min": GROWING_PANELS,
                 "growing_kwp_min": GROWING_KWP,
             },
-            "interpretation": {
-                "early": "Few or no detected installs in 300m. You'd be a pioneer -- fast approval likely.",
-                "growing": "Adoption climbing in 300m. Expect more attention from Meralco engineers.",
-                "saturated": "High solar density in 300m. Your installer should request a hosting-capacity check before sizing.",
-            },
+            "interpretation": INTERPRETATION,
             "sources": {
                 "tile_level": "site/public/data/rooftop_solar_ncr.geojson",
                 "per_building": "site/public/data/per_building_solar_ncr.geojson",

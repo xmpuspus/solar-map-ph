@@ -5,13 +5,14 @@ interface Props {
 const { pathname } = Astro.props;
 
 const links = [
-  { href: "/", label: "your roof" },
-  { href: "/safety", label: "safety" },
-  { href: "/map", label: "the map" },
-  { href: "/regions", label: "regions" },
-  { href: "/methodology", label: "methodology" },
-  { href: "/faq", label: "faq" },
-  { href: "/privacy", label: "privacy" },
+  { href: "/", label: "Your roof" },
+  { href: "/compare", label: "Compare quotes" },
+  { href: "/me", label: "City estimate" },
+  { href: "/safety", label: "Safety" },
+  { href: "/map", label: "Map" },
+  { href: "/regions", label: "Regions" },
+  { href: "/methodology", label: "Methodology" },
+  { href: "/faq", label: "FAQ" },
 ];
 
 const isActive = (href: string) =>
@@ -24,7 +25,7 @@ const isActive = (href: string) =>
     </a>
 
     <!-- Desktop nav -->
-    <nav class="hidden sm:flex items-center gap-x-5 text-sm justify-end" aria-label="Main">
+    <nav class="hidden lg:flex items-center gap-x-4 text-sm justify-end" aria-label="Main">
       {links.map((link) => (
         <a
           href={link.href}
@@ -34,7 +35,7 @@ const isActive = (href: string) =>
           {link.label}
         </a>
       ))}
-      <a href="https://github.com/xmpuspus/solar-map-ph" class="text-ink-500 no-underline hover:text-ink-900 transition-colors">github</a>
+      <a href="https://github.com/xmpuspus/solar-map-ph" class="text-ink-500 no-underline hover:text-ink-900 transition-colors">GitHub</a>
       <button
         type="button"
         data-theme-toggle
@@ -46,7 +47,7 @@ const isActive = (href: string) =>
     </nav>
 
     <!-- Mobile menu: CSS-only disclosure, no JS -->
-    <details class="sm:hidden relative group">
+    <details class="lg:hidden relative group">
       <summary class="list-none cursor-pointer min-h-[44px] min-w-[44px] inline-flex items-center justify-center text-ink-700 [&::-webkit-details-marker]:hidden" aria-label="Open menu">
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" class="group-open:hidden"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" class="hidden group-open:block"><line x1="6" y1="6" x2="18" y2="18"/><line x1="6" y1="18" x2="18" y2="6"/></svg>

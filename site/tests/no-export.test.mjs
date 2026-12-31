@@ -1,7 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { annualCeiling, annualSelfUseValue, energySummary, noExportSummary } from '../src/data/no-export.ts';
-// CI runs this entry point for homeowner calculator checks.
+test('billed energy limits the peso value at each share even when the bill is high', () => {
+  assert.equal(annualSelfUseValue(6000, 15, 8000, 0.5, 2400), 36000);
+  assert.equal(annualSelfUseValue(6000, 15, 8000, 0.25, 2400), 22500);
+  assert.match(noExportSummary(6000, 15, 8000, '0'), /scenario: ₱0\./);
+  assert.doesNotMatch(noExportSummary(6000, 15, 8000, '-1'), /₱/);
+});
 import './city-survey.test.mjs';
 import './city-selection.test.mjs';
 
