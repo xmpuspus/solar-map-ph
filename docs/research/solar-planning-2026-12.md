@@ -26,6 +26,8 @@ Use the [WCAG 2.2 criteria](https://www.w3.org/TR/WCAG22/) for keyboard access, 
 
 | Observed problem | How to check the change |
 |---|---|
+| The density legend called half the maximum the median. The two numbers differed by more than a factor of two. | Check the scale against the 41 rows in `city_detection_counts.json`. Half the maximum is 0.2129 high-tier tiles per km². The median is 0.1013. Compare a city with zero high-tier tiles to Pateros, which lacks a row. |
+| The generation chart lacked a scale and needed color to distinguish the quotes. | Check both series against the monthly table. The bars share a zero baseline and a kWh scale following [ONS chart guidance](https://service-manual.ons.gov.uk/data-visualisation/guidance/axes-and-gridlines). Print in grayscale and check the solid and outlined bars against [W3C guidance on color](https://www.w3.org/WAI/WCAG22/Understanding/use-of-color.html). |
 | An address suggestion could stay selected offscreen. Escape left the field marked as expanded. | Follow the [WAI combobox pattern](https://www.w3.org/WAI/ARIA/apg/patterns/combobox/). Arrow through the list, check the highlight and active option, then try Enter, Escape and Tab. |
 | An invalid quote could hide the result while the error was a screen away. | Following the [GOV.UK Design System](https://design-system.service.gov.uk/components/error-message/), keep the answers and link an error to each invalid field. Clear the export rate and enter a negative size, then correct each. |
 | A 375 px screen showed the area name but hid the counts and downloads. | Each area should show all four counts and both links without sideways scrolling. Follow a map link, then check the legend, attribution, city selection and Back. |
@@ -52,7 +54,7 @@ python3 scripts/solar_climate.py
 curl --fail --location --output "$rates_file" 'https://docs.google.com/spreadsheets/d/1oGc1iGpacELS6tkHjesvAeKZo8v2iv4UkYFY04e0p-I/export?format=csv&gid=0'
 python3 scripts/utility_examples.py "$rates_file" --accessed "$(date -u +%F)"
 git diff -- site/public/data/solar-climate.json site/public/data/utility-examples.json
-make test
+make test-release
 cd site
 pnpm install --frozen-lockfile
 pnpm build
@@ -62,6 +64,7 @@ node --test tests/*.browser.mjs
 
 - The NASA Langley Research Center POWER Project, funded through the NASA Earth Science Division, supplied the solar data. POWER Climatology API v2.10.2, retrieved on 2026-12-31. [Attribution](https://power.larc.nasa.gov/docs/referencing/) and [raw NCR example](https://power.larc.nasa.gov/api/temporal/climatology/point?parameters=ALLSKY_SFC_SW_DWN&community=RE&longitude=121.05&latitude=14.65&format=JSON). The daily average horizontal irradiation for each calendar month covers January 2001 through December 2025. A point can share a grid cell with another city. We multiply by days per month, divide by reference irradiance of 1 kW/m² and apply the array kWp and assumed performance ratio. The model omits hourly roof detail.
 - The [DOE Portal](https://doe.gov.ph/data-and-prices/electricity) supplied the Residential Historical Summary on 2026-12-31. The seven examples use the latest numeric month available per selected utility. A missing December value leaves a November label. The [Meralco December advisory](https://www.meralco.com.ph/media/advisories/higher-residential-rates-this-december-2026) corroborates the ₱15.5903/kWh example for 200 kWh. Update its sample-bill source, month, amount and prior rate in `site/public/data/tariff.json` when a new benchmark is available. The ₱65,000/kWp example is a dated midpoint, replace it with a full installed price.
+- Run `python3 detection/scan/recalibrate_region_detections.py --refresh-calibration-notes` to refresh the scope notes for the three local v5 fits. This command preserves the published scores and acquisition history. Full recalibration needs cached images.
 - The regional CSV reads the shipped GeoJSON on each build. Source files contain 351 high-tier tiles, 330 candidates and 178 below-tier rows. Only 319 of those high-tier tiles fall in locally calibrated survey areas. A high raw score in the other four regions still needs review. Neither a missing OSM tag nor a high model score proves a new installation.
 
 ## Evidence still needed for larger claims

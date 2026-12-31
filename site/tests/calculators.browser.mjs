@@ -40,7 +40,7 @@ before(async () => {
 after(async () => browser?.close());
 
 async function offlinePage(t, id, mode) {
-  const page = await browser.newPage({ offline: true, serviceWorkers: 'block', locale: 'en-US' });
+  const page = await browser.newPage({ offline: true, serviceWorkers: 'block', locale: 'en-US', javaScriptEnabled: mode !== 'no-js' });
   page.setDefaultTimeout(8000);
   const errors = [], providers = new Set();
   page.on('pageerror', error => errors.push(error.message));
@@ -472,4 +472,11 @@ test('regions separate partial counts, unreadable metadata and load failures', a
       : slug === 'legazpi' ? /some counts/i : /missing or invalid/i);
     assert.equal(await card.locator('a').getAttribute('href'), '/data/rooftop_solar_' + slug + '.geojson');
   }
+});
+
+test('city estimates keep household fields out of native submissions without JavaScript', async t => {
+  const { page } = await calculator(t, 'me', 'no-js');
+  assert.equal(await page.locator('#me-form [name]').count(), 0);
+  assert.ok(await page.locator('#me-form [type=submit]').isDisabled());
+  assert.match(await page.locator('#me-form').innerText(), /Enable JavaScript/);
 });

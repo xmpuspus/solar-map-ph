@@ -24,7 +24,7 @@ import Base from "../layouts/Base.astro";
       <li>High-resolution panel boundaries that could be used to infer specific household equipment.</li>
     </ul>
     <p class="text-base text-ink-700 leading-relaxed mt-3">
-      A residential-leak check runs against every published per-building dataset; the build fails if any feature with a residential OSM tag (<code class="text-sm">house</code>, <code class="text-sm">apartments</code>, <code class="text-sm">residential</code>, <code class="text-sm">detached</code>, etc.) reaches the public file. See <a href="https://github.com/xmpuspus/solar-map-ph/blob/main/scripts/check_no_residential_leaks.py" class="text-accent-steel no-underline">scripts/check_no_residential_leaks.py</a>.
+      A separate release check flags features with a residential OpenStreetMap tag (<code class="text-sm">house</code>, <code class="text-sm">apartments</code>, <code class="text-sm">residential</code>, <code class="text-sm">detached</code>, etc.) in the public building file. See <a href="https://github.com/xmpuspus/solar-map-ph/blob/main/scripts/check_no_residential_leaks.py" class="text-accent-steel no-underline">scripts/check_no_residential_leaks.py</a>.
     </p>
 
     <h2 class="text-xl mt-8 mb-3 text-ink-900">Data Privacy Act (RA 10173) posture</h2>

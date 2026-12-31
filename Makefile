@@ -145,6 +145,10 @@ $(SAM_CKPT):
 test:
 	pytest tests/ -q
 
+.PHONY: test-release
+test-release: test
+	cd site && node --test tests/*.test.mjs
+
 # ----- v1.1 multi-region release gates -----
 check-region-pii:
 	$(PY) scripts/check_region_no_pii.py

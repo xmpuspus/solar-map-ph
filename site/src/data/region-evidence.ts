@@ -12,6 +12,7 @@ export function summarizeRegion(data: unknown, slug: string) {
       region?: unknown;
       generated_utc?: unknown;
       total_tiles_scanned?: unknown;
+      scan_status?: unknown;
       calibrated?: unknown;
       v4_calibrated_holdout_at_t085?: unknown;
     };
@@ -39,7 +40,7 @@ export function summarizeRegion(data: unknown, slug: string) {
       default: return null;
     }
   }
-  return { tilesScanned, generatedUtc, calibration, high, candidate, excluded };
+  return { partial: meta?.scan_status === "partial", tilesScanned, generatedUtc, calibration, high, candidate, excluded };
 }
 
 export function readRegionalEvidence() {
@@ -67,7 +68,7 @@ export function regionalEvidenceCsv(rows: ReturnType<typeof readRegionalEvidence
     "tiles_scanned", "calibration", "high_tier_tiles", "candidate_tiles", "below_candidate_tier_tiles",
   ];
   const lines = rows.map(({ slug, name, franchise, filename, evidence }) => [
-    slug, name, franchise, `/data/${filename}`, evidence ? "published" : "unavailable",
+    slug, name, franchise, `/data/${filename}`, evidence ? (evidence.partial ? "partial" : "published") : "unavailable",
     evidence?.generatedUtc, evidence?.tilesScanned, evidence?.calibration,
     evidence?.high, evidence?.candidate, evidence?.excluded,
   ]);

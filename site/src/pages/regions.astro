@@ -35,6 +35,7 @@ const count = (value: number | undefined) => value?.toLocaleString("en-PH") ?? "
       <h2 id="regional-comparison" class="text-xl text-ink-900">Published tile counts</h2>
       <a href="/data/regional-survey.csv" download class="btn no-underline min-h-[44px]">Download summary CSV</a>
     </div>
+    <p class="text-sm mb-3 text-ink-700">Each detection covers a 240 m image tile. Dates refer to file generation in UTC. The source imagery can be older.</p>
     <div class="overflow-x-auto border border-ink-300/40" tabindex="0" role="region" aria-labelledby="regional-comparison">
       <table class="w-full text-sm text-left" id="area-table" role="table">
         <thead class="bg-paper-alt text-ink-700">
@@ -54,7 +55,7 @@ const count = (value: number | undefined) => value?.toLocaleString("en-PH") ?? "
               <th scope="row" class="px-3 py-3 text-ink-900 font-medium">{name}</th>
               <td class="px-3 py-3 text-ink-700">
                 {evidence ? (
-                  <><span>{calibrationLabels[evidence.calibration]}</span><time class="block text-xs text-ink-500" datetime={evidence.generatedUtc}>{evidence.generatedUtc.slice(0, 10)}</time></>
+                  <>{evidence.partial && <strong class="block">Partial scan</strong>}<span>{calibrationLabels[evidence.calibration]}</span><time class="block text-xs text-ink-500" datetime={evidence.generatedUtc}>{evidence.generatedUtc.slice(0, 10)}</time></>
                 ) : "Unavailable"}
               </td>
               <td data-label="Scanned" class="px-3 py-3 text-right tabular-nums">{count(evidence?.tilesScanned)}</td>
@@ -75,7 +76,7 @@ const count = (value: number | undefined) => value?.toLocaleString("en-PH") ?? "
       </table>
     </div>
     <p class="text-xs text-ink-500 leading-relaxed mt-3 max-w-prose">
-      Each detection is one 240 m image tile. High tier and candidate are the two tiers counted on the map. The below-tier column counts only lower-scoring tiles retained in the published file. Dates show when each file was generated in UTC. Imagery may be older.
+      High tier and candidate are the two tiers counted on the map. The below-tier column counts only lower-scoring tiles retained in the published file.
       High scores in areas without local calibration are candidates for review. Use the counts to understand the survey's coverage and review workload. Different scan extents and calibration prevent comparisons of adoption rates.
     </p>
   </section>
@@ -100,7 +101,7 @@ const count = (value: number | undefined) => value?.toLocaleString("en-PH") ?? "
 
       {regions.map((r) => (
         <article class="border border-ink-300/40 bg-paper p-5" data-region={r.slug}>
-          <p class="text-xs uppercase tracking-wider text-ink-500 font-mono mb-1">{calibrated.has(r.slug) ? "v1.2 per-domain calibrated" : "cross-domain candidate"}</p>
+          <p class="text-xs text-ink-500 mb-1">{calibrated.has(r.slug) ? "v1.2 per-domain calibrated" : "cross-domain candidate"}</p>
           <h2 class="text-xl mb-1 text-ink-900">{r.display_name}</h2>
           <p class="text-xs text-ink-500 mb-3 font-mono">Franchise: {r.franchise} ({r.franchise_full})</p>
           <dl class="grid grid-cols-2 gap-y-1.5 text-sm" data-stats-for={r.slug}>
@@ -116,8 +117,8 @@ const count = (value: number | undefined) => value?.toLocaleString("en-PH") ?? "
             <dd class="text-right text-ink-700">{calibrated.has(r.slug) ? "Per-domain (v1.2), conservative" : "Uncalibrated, candidate inventory"}</dd>
           </dl>
           <p class="mt-4 text-xs text-ink-500 leading-relaxed" data-data-line>
-            <span role="status" data-count-status></span> Direct GeoJSON link
-            <a href={`/data/rooftop_solar_${r.slug}.geojson`} class="text-accent-steel no-underline">/data/rooftop_solar_{r.slug}.geojson</a>.
+            <span role="status" data-count-status></span>
+            <a href={`/data/rooftop_solar_${r.slug}.geojson`} class="text-accent-steel no-underline">Download {r.display_name} GeoJSON</a>
           </p>
         </article>
       ))}
@@ -125,7 +126,7 @@ const count = (value: number | undefined) => value?.toLocaleString("en-PH") ?? "
     </div>
 
     <section class="mt-10 max-w-prose mx-auto text-sm text-ink-700 leading-relaxed">
-      <h2 class="text-lg text-ink-900 mb-2">Four survey areas have local holdouts</h2>
+      <h2 class="text-lg text-ink-900 mb-2">Calibration varies by survey area</h2>
       <p class="mb-2">On the Greater Metro Manila holdout, precision was 95.9% and F1 was 0.87. Cebu, Iloilo and Calabarzon each have a smaller local holdout. In Davao, Cagayan de Oro, Legazpi and Bacolod, even a high score needs visual review.</p>
       <p class="mb-2">Reviewers checked 32 selected regional tiles and found 28 rooftop arrays, three ground-mounted projects and one blue roof. This selection cannot measure accuracy across the survey.</p>
       <p>Outside Greater Metro Manila, public layers contain tile points. Read about <a href="/methodology">model validation</a> and <a href="/privacy">residential privacy</a>.</p>

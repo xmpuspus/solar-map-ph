@@ -8,17 +8,17 @@ All geometry is in EPSG:4326 (WGS84). All distances are meters unless noted.
 
 ## Planner and regional downloads
 
-- `solar-climate.json` contains daily horizontal irradiation for each calendar month (January through December in kWh/m²/day). Each representative point includes its NASA POWER URL. The top level records API version, source, period, units and retrieval date.
-- `utility-examples.json` contains selected Philippine DOE Portal residential rate examples in PHP/kWh. Check `as_of` on every row. Missing months do not imply zero rates. The name of a survey area does not identify a household’s utility.
+- `solar-climate.json` has daily horizontal irradiation for each calendar month (January through December in kWh/m²/day). Each representative point includes its NASA POWER URL. The top level records API version, source, period, units and retrieval date.
+- `utility-examples.json` has selected Philippine DOE Portal residential rate examples in PHP/kWh. Check `as_of` on every row. Missing months do not imply zero rates. Check the household bill for the serving utility.
 - `tariff.json` v2 keeps the Meralco benchmark, install price examples and separate net-metering reference. The yield block now supplies `performance_percent`. The site calculates kWh/kWp/year from the monthly sunlight series instead of storing the old annual constant.
-- `/data/regional-survey.csv` is generated at build from the eight rooftop GeoJSON files. A tile has one published tier. The map counts `high` and `candidate` tiles and omits `low_confidence` records. An unavailable row leaves counts empty. `generated_utc` dates the file. Imagery dates vary.
+- The build generates `/data/regional-survey.csv` from the eight rooftop GeoJSON files. A tile has one published tier. The map counts `high` and `candidate` tiles and omits `low_confidence` records. The status field marks incomplete scans as `partial`. An `unavailable` row leaves counts empty. `generated_utc` dates the file. Imagery dates vary.
 
 ## Files
 
 | File | Granularity | Used by |
 |---|---|---|
 | `per_building_solar_ncr.geojson` | Per OSM building (commercial/industrial/public only) | `/map`, `/safety`, `/` roof lookup |
-| `residential_solar_aggregate.json` | Counts only, no geometry | `/safety` |
+| `residential_solar_aggregate.json` | Aggregate counts only | `/safety` |
 | `rooftop_solar_ncr.geojson` | Per 240m tile center | `/map` |
 | `city_solar_saturation.json` | City totals | `/safety` survey table |
 | `solar_saturation_ncr.geojson` | 240 m cells | Nearby evidence in roof results |
@@ -29,7 +29,7 @@ All geometry is in EPSG:4326 (WGS84). All distances are meters unless noted.
 
 ## per_building_solar_ncr.geojson
 
-One Feature per OSM building with detected rooftop solar. Residential roofs are intentionally suppressed; see `residential_solar_aggregate.json` for counts.
+One Feature per OSM building with detected rooftop solar. The survey omits residential roofs. See `residential_solar_aggregate.json` for counts.
 
 ```jsonc
 {
@@ -58,8 +58,8 @@ One Feature per OSM building with detected rooftop solar. Residential roofs are 
 ### Caveats
 
 - `kwp_estimate` uses the 2015-era 6 m^2 per kWp rule of thumb (~167 W/m^2). Modern PH commercial installs run 5-7 m^2 per kWp. Use a 0.85-1.20 sensitivity band when downstream of this number.
-- `panel_area_m2` is capped at the OSM building footprint area as a sanity gate against SAM over-segmenting nearby ground.
-- For solar arrays spanning multiple buildings, `kwp_estimate` is a lower bound: each SAM segment is attributed to a single OSM building.
+- The pipeline caps `panel_area_m2` at the OSM building footprint area because SAM can include nearby ground.
+- For solar arrays spanning multiple buildings, `kwp_estimate` is a lower bound. The pipeline assigns each SAM segment to one OSM building.
 
 ## residential_solar_aggregate.json
 
@@ -77,7 +77,7 @@ One Feature per OSM building with detected rooftop solar. Residential roofs are 
 }
 ```
 
-No geometry, no addresses, no per-building entries. This is the only residential-scoped figure SolarMap.PH releases.
+SolarMap.PH releases only aggregate figures for residential roofs. The file excludes geometry, addresses and individual buildings.
 
 ## rooftop_solar_ncr.geojson
 
@@ -100,9 +100,11 @@ One Point feature per 240m tile center that scored above the candidate threshold
 
 ## Neighborhood and city layers
 
-`solar_saturation_ncr.geojson` counts image tiles within 300 m of each published cell center. `n_panels_high` and `n_panels_candidate` refer to tiles. `sum_kwp_installed` is an estimate from mapped panel shapes. The generator omits empty cells. A missing row cannot distinguish unscanned areas from omitted cells. Legacy tiers cannot indicate grid capacity or approval odds. `city_solar_saturation.json` contains city aggregates for the safety page.
+`solar_saturation_ncr.geojson` counts image tiles within 300 m of each published cell center. `n_panels_high` and `n_panels_candidate` refer to tiles. `sum_kwp_installed` is an estimate from mapped panel shapes. The generator omits empty cells. A missing row cannot distinguish unscanned areas from omitted cells.
 
-The `solar_map_ph_YYYYQN.geojson` city composite is a separate Earth Engine product. Read `properties.name`, `province` and `psgc_code` on each feature. Its `metrics` object contains the signal score and component z-scores. This indicator cannot measure installed capacity.
+Legacy tiers cannot show grid capacity or approval odds. `city_solar_saturation.json` has city aggregates for the safety page.
+
+The `solar_map_ph_YYYYQN.geojson` city composite is a separate Earth Engine product. Read `properties.name`, `province` and `psgc_code` on each feature. Its `metrics` object has the signal score and component z-scores. This indicator cannot measure installed capacity.
 
 ## License and citation
 

@@ -98,28 +98,37 @@ function calculate() {
   el("usage-note").textContent = load.usage === null
     ? `Estimated ${energy(a.monthlyLoad)}/month from bill ÷ rate. Enter billed kWh for a closer estimate.`
     : `Using ${energy(a.monthlyLoad)}/month from your bill. Both estimates assume the same demand each month.`;
-  const peak = Math.max(...quotes.flatMap(q => q.months.map(m => m.generated)));
+  const maximum = Math.max(...quotes.flatMap(q => q.months.map(m => m.generated)));
+  const tick = 10 ** Math.floor(Math.log10(maximum / 2));
+  const peak = 2 * tick * Math.ceil(maximum / (2 * tick));
+  el("tick-max").textContent = peak.toLocaleString("en-PH");
+  el("tick-mid").textContent = (peak / 2).toLocaleString("en-PH");
   quotes.forEach((q, i) => showQuote(q, i, peak));
   const delta = b.value - a.value;
   const costDelta = b.price - a.price;
   el("difference").textContent = Math.abs(delta) < 0.5
-    ? "Both quotes offset the same amount per year."
-    : `Quote ${delta > 0 ? "B" : "A"} offsets ${pesos(Math.abs(delta))} more per year.`;
+    ? `Both quotes reduce the first-year bill by about ${pesos(a.value)}.`
+    : `Quote ${delta > 0 ? "B" : "A"} offsets ${pesos(Math.abs(delta))} more in year one.`;
   const more = costDelta > 0 ? "B" : "A";
   const extra = costDelta === 0 ? "Both cost the same up front." : `Quote ${more} costs ${pesos(Math.abs(costDelta))} more up front.`;
   const payback = delta * costDelta > 0 && Math.abs(delta) >= 0.5
-    ? ` The extra cost takes ${years(costDelta / delta)} to recover at this difference.` : "";
+    ? ` At that rate, the extra cost takes ${years(costDelta / delta)} to recover.` : "";
   el("detail").textContent = extra + payback;
   const area = optional("area");
   const limit = area === null ? null : roofLimit(area);
   const over = quotes.flatMap((q,i) => limit !== null && q.size > limit ? [i ? "B" : "A"] : []);
-  el("fit").textContent = limit === null ? "Enter roof area to check both sizes against a rough space limit."
+  el("fit").textContent = limit === null ? "Roof fit unchecked. Add an area to estimate available space."
     : `Estimated space for ${limit.toFixed(1)} kWp at 80% usable area and 0.15 kWp/m². ` +
       (over.length ? `Check the layout for ${over.join(" and ")} before relying on these estimates.` : "Verify clearances on site.");
   const profile = a.months.map(m => m.generated);
   const monthLabel = (n: number) => document.querySelectorAll(".chart span")[profile.indexOf(n)].textContent;
   const low = Math.min(...profile), high = Math.max(...profile);
-  el("season").textContent = `Quote A ranges from ${energy(low)} in ${monthLabel(low)} to ${energy(high)} in ${monthLabel(high)}. Both use the same horizontal sunlight profile.`;
+  const pair = (n:number) => {
+    const other = b.months[profile.indexOf(n)].generated;
+    return `${monthLabel(n)} (${energy(n)} for A, ${energy(other)} for B)`;
+  };
+  el("season").textContent = `Output peaks in ${pair(high)} and is lowest in ${pair(low)}.`;
+  el("chart-source").textContent = `NASA POWER · ${reference.textContent} · ${sun.dataset.period} · ${load.performance}% performance`;
   const headings = ["quote","month","size_kwp","price_php","monthly_bill_php","monthly_load_kwh","load_source","rate_php_kwh","rate_reference","daytime_pct","export_php_kwh","performance_pct","roof_m2","sunlight_reference","daily_ghi_kwh_m2","generation_kwh","used_kwh","surplus_kwh","avoided_php","credit_applied_php","bill_reduction_php"];
   const rows = quotes.flatMap((q, i) => q.months.map((m, j) => [
     i ? "B" : "A", j + 1, q.size, q.price, load.bill, a.monthlyLoad, load.usage === null ? "bill/rate" : "entered",

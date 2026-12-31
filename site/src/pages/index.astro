@@ -47,7 +47,7 @@ const tiles = features("rooftop_solar_ncr").map((f:any) => ({
         <rect width="410" height="400" fill="url(#mesh)"/>
         <path d={outlines} stroke="#50708c" fill="#243f56" fill-rule="evenodd" stroke-width=".7"/>
         {tiles.map(({point, high}: {point:number[];high:boolean}) => (
-          <circle cx={point[0]} cy={point[1]} r={high ? 2.25 : 1.7} fill={high ? "#ffb074" : "#8fb8df"} stroke="#102438" stroke-width=".4" />
+          <circle cx={point[0]} cy={point[1]} r={high ? 2.25 : 1.7} fill={high ? "#dfad8c" : "#8fb8df"} stroke="#102438" stroke-width=".4" />
         ))}
         <text x="38" y="184" font-size="12" font-style="italic" fill="#94b4cf">Manila Bay</text>
         <text x="272" y="281" font-size="12" font-style="italic" fill="#94b4cf">Laguna de Bay</text>
@@ -87,7 +87,7 @@ const tiles = features("rooftop_solar_ncr").map((f:any) => ({
   .atlas { display:block; background:#102438; color:#f5f8ff; align-self:start; overflow:hidden; border-radius:1rem }
   .atlas svg { max-height:405px; margin:.8rem auto }
   .atlas p { color:#cadbec }
-  b { display:inline-block; width:.55rem; height:.55rem; border-radius:50%; background:#ffb074; margin-right:.4rem }
+  b { display:inline-block; width:.55rem; height:.55rem; border-radius:50%; background:#dfad8c; margin-right:.4rem }
   b.candidate { background:#8fb8df }
   @media (min-width:960px) {
     .launch { grid-template-columns:minmax(0,1.3fr) minmax(0,1fr); column-gap:3rem; grid-template-rows:auto 1fr auto }

@@ -87,10 +87,14 @@ test("map deep links and area selector move the map and preserve Greater Metro M
   assert.equal(await page.locator("#strip-total").textContent(), "681");
   assert.equal(await page.locator("#strip-cities").textContent(), "41");
   assert.match(await page.locator("#strip-city-scope").textContent(), /61 in the Greater Metro Manila survey/);
+  assert.equal(await page.locator("#legend-mid").textContent(), "0.213");
+  assert.equal(await page.locator("#legend-max").textContent(), "0.426");
   const city = page.locator('#top-cities-list [data-city]').first();
   await city.focus();
   await page.keyboard.press('Enter');
   assert.equal(await page.locator('#city-back:focus').count(), 1);
+  assert.ok(await page.evaluate(() => window.__solarMapPHMap.getCenter().lat > 14));
+  assert.equal(await select.inputValue(), "ncr");
   await page.keyboard.press('Enter');
   assert.equal(await page.locator('#top-cities-list [data-city]:focus').count(), 1);
   assert.ok(!new URL(page.url()).searchParams.has('city'));
@@ -100,6 +104,23 @@ test("map deep links and area selector move the map and preserve Greater Metro M
   await page.reload();
   await page.waitForFunction(() => !document.querySelector("#map-region").disabled);
   assert.equal(await select.inputValue(), "davao");
+});
+
+test("city links distinguish missing rows from a measured zero", async t => {
+  const page = await offlinePage(t);
+  await page.goto(origin + "/map/?city=pateros");
+  await page.waitForFunction(() => !document.querySelector("#map-region").disabled);
+  assert.equal(await page.locator("#city-name").textContent(), "Pateros");
+  assert.ok(await page.locator("#city-missing").isVisible());
+  assert.ok(await page.locator("#city-csv").isHidden());
+  assert.ok(await page.locator("#city-high").isHidden());
+  const zero = JSON.parse(readFileSync("dist/data/city_detection_counts.json", "utf8")).rows.find(r => r.n_high === 0);
+  await page.click("#city-back");
+  await page.fill("#city-search", zero.name);
+  await page.press("#city-search", "Enter");
+  assert.ok(await page.locator("#city-missing").isHidden());
+  assert.equal(await page.locator("#city-high").innerText(), "0");
+  assert.ok(await page.locator("#city-csv").isVisible());
 });
 
 test("map names unavailable layers and excludes them from the loaded count", async t => {

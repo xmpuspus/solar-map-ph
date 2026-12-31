@@ -26,6 +26,8 @@ The [roof lookup](https://solarmap.ph/) estimates space from OpenStreetMap footp
 
 ## What the satellite survey covers
 
+The [map](https://solarmap.ph/map) shades each city by high-tier tiles per km². Gray areas lack a published count. Select a city to see its boundary and counts.
+
 The [regional table](https://solarmap.ph/regions) and [CSV](https://solarmap.ph/data/regional-survey.csv) use the published GeoJSON files. Each row gives the processing date, area, calibration status, scan count and score tiers. Image dates can differ. The May 2026 files contain **681 high-tier or candidate image tiles** and 178 below-tier records. Each tile spans 240 m. A tile can cover several buildings and an array can span several tiles.
 
 | Published area group | High tier | Candidates | Below tier | Evidence |
@@ -56,7 +58,7 @@ pnpm install --frozen-lockfile
 pnpm dev
 ```
 
-Build before running the offline browser suites. They read the generated HTML and assets and supply fixture responses for external services.
+Run `make test-release` from the repository root for Python and planner unit tests. Build before running the offline browser suites. They read the generated HTML and assets and supply fixture responses for external services.
 
 ```bash
 cd site

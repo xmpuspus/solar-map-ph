@@ -25,7 +25,6 @@ import { clientTariff } from "../data/tariff";
     <label class="text-sm text-ink-700" for="me-address">Your city or municipality</label>
     <input
       id="me-address"
-      name="address"
       type="text"
       required
       placeholder="Try Quezon City or Makati" aria-describedby="me-status"
@@ -42,7 +41,6 @@ import { clientTariff } from "../data/tariff";
       <label class="text-sm text-ink-700" for="me-roof">Approximate roof area (m&sup2;)</label>
       <input
         id="me-roof"
-        name="roof"
         required
         type="number" inputmode="decimal"
         min="20"
@@ -56,7 +54,6 @@ import { clientTariff } from "../data/tariff";
       <label class="text-sm text-ink-700" for="me-bill">Monthly Meralco bill (₱)</label>
       <input
         id="me-bill"
-        name="bill"
         required
         type="number" inputmode="decimal"
         min="500"
@@ -70,7 +67,8 @@ import { clientTariff } from "../data/tariff";
   </div>
 
   <div class="flex flex-wrap gap-3 items-center">
-    <button type="submit" class="btn">Estimate &rarr;</button>
+    <noscript>Enable JavaScript to calculate this estimate on your device.</noscript>
+    <button type="submit" disabled class="btn">Estimate &rarr;</button>
     <span id="me-status" role="status" class="text-xs text-ink-500"></span>
   </div>
 </form>
@@ -307,11 +305,10 @@ import { clientTariff } from "../data/tariff";
     const version = selectionVersion;
     const status = document.getElementById("me-status")!;
     status.textContent = "Looking up your city...";
-    const form = ev.currentTarget as HTMLFormElement;
-    const data = new FormData(form);
-    const address = String(data.get("address") || "").trim();
-    const roof = parseFloat(String(data.get("roof") ?? ""));
-    const bill = parseFloat(String(data.get("bill") ?? ""));
+    const input = (id: string) => document.getElementById("me-" + id) as HTMLInputElement;
+    const address = input("address").value.trim();
+    const roof = input("roof").valueAsNumber;
+    const bill = input("bill").valueAsNumber;
     const geo = await geocodeLocal(address);
     if (version !== selectionVersion) return;
     if (typeof geo === "string") {
@@ -357,6 +354,7 @@ import { clientTariff } from "../data/tariff";
 
   document.getElementById("me-form")!.addEventListener("input", clearSelection);
   document.getElementById("me-form")!.addEventListener("submit", onSubmit);
+  document.querySelector<HTMLButtonElement>("#me-form [type=submit]")!.disabled = false;
   populateDatalist();
 
   const params = new URLSearchParams(location.search);

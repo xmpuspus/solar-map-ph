@@ -58,6 +58,13 @@ test("compare two quotes locally, adjust usage, export and reset", async t => {
   await page.uncheck("#export");
   assert.deepEqual(await amount(), ["₱7,200","₱7,200"]);
   const original = await page.innerText("#season");
+  assert.match(original, /Apr .*438 kWh for A, 730 kWh for B.*Dec/);
+  assert.equal(await page.innerText("#tick-max"), "800");
+  assert.equal(await page.innerText("#tick-mid"), "400");
+  assert.match(await page.innerText("#chart-source"), /Greater Metro Manila.*2001 to 2025/);
+  const heights = await page.locator(".chart > div:nth-child(4) i").evaluateAll(bars =>
+    bars.map(bar => bar.getBoundingClientRect().height / bar.parentElement.getBoundingClientRect().height));
+  assert.ok(Math.abs(heights[0] - 438/800) < .001 && Math.abs(heights[1] - 730/800) < .001);
   await page.selectOption("#sun", "cebu");
   assert.notEqual(await page.innerText("#season"), original);
   const examples = JSON.parse(readFileSync("dist/data/utility-examples.json","utf8"));

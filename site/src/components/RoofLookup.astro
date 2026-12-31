@@ -514,7 +514,7 @@ import { clientTariff } from "../data/tariff";
     let cityProvince: string | null = null;
     // Use the franchise polygons to find the city the address falls inside,
     // then look up detection counts from the clf_v4 survey.
-    if (cities?.features && Array.isArray(counts?.rows)) {
+    if (Array.isArray(cities?.features)) {
       const containing = cities.features.find((f: any) => {
         const polys = f.geometry.type === "Polygon" ? [f.geometry.coordinates] : f.geometry.coordinates;
         return polys.some((poly: number[][][]) => booleanPointInPolygon({ type: "Point", coordinates: point } as any, { type: "Feature", geometry: { type: "Polygon", coordinates: poly } } as any));

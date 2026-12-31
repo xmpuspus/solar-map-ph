@@ -25,7 +25,7 @@ before(async () => {
 });
 after(async () => browser?.close());
 
-async function lookup(t, { cells = [], buildings = [way], limitImagery = 0, billEnergy } = {}) {
+async function lookup(t, { cells = [], buildings = [way], limitImagery = 0, failCounts = false, billEnergy } = {}) {
   const page = await browser.newPage({
     offline: true,
     serviceWorkers: 'block',
@@ -58,7 +58,7 @@ async function lookup(t, { cells = [], buildings = [way], limitImagery = 0, bill
       if (/^\/data\/(rooftop_solar|per_building_solar)_ncr\.geojson$/.test(url.pathname)) {
         return json(featureCollection());
       }
-      if (url.pathname === '/data/city_detection_counts.json') return json({ rows: [] });
+      if (url.pathname === '/data/city_detection_counts.json') return failCounts ? route.fulfill({ status: 503 }) : json({ rows: [] });
       if (/^\/data\/(manifest|case_studies|lgu_friction)\.json$/.test(url.pathname)) return json({});
     }
     if (url.hostname === 'photon.komoot.io') {
@@ -137,4 +137,12 @@ test('an incomplete relation falls back to manual estimation without leaking the
   assert.equal(await fallback.getAttribute('href'), '/compare#bill=8000');
   assert.equal(await result.isVisible(), false);
   assert.equal(footprintRequests(), 2);
+});
+
+test('the tariff and roof estimate survive a city survey outage', async t => {
+  const { result } = await lookup(t, { failCounts: true });
+  await result.waitFor();
+  const text = await result.innerText();
+  assert.match(text, /Makati\. We could not load the city survey results/);
+  assert.match(text, /Illustrative annual no-export scenario: ₱/);
 });
