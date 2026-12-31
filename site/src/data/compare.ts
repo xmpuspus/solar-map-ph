@@ -114,6 +114,16 @@ function calculate() {
   const payback = delta * costDelta > 0 && Math.abs(delta) >= 0.5
     ? ` At that rate, the extra cost takes ${years(costDelta / delta)} to recover.` : "";
   el("detail").textContent = extra + payback;
+  const withoutCredits = el("without-credits");
+  withoutCredits.hidden = !exportsOn;
+  if (exportsOn) {
+    // Compare unrounded avoided purchases, even when both display the same pesos.
+    const dependsOnCredits = payback && Math.abs(costDelta) >= 0.5 &&
+      (costDelta > 0 ? b.avoided <= a.avoided : a.avoided <= b.avoided);
+    withoutCredits.textContent =
+      `Without export credits, estimated year-one bill reductions from household use are A ${pesos(a.avoided)} and B ${pesos(b.avoided)}.` +
+      (dependsOnCredits ? " Recovering the extra cost depends on export credits under these assumptions." : "");
+  }
   const area = optional("area");
   const limit = area === null ? null : roofLimit(area);
   const over = quotes.flatMap((q,i) => limit !== null && q.size > limit ? [i ? "B" : "A"] : []);
