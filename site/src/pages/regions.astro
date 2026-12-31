@@ -63,18 +63,18 @@ const calibrated = new Set(["cebu", "iloilo", "calabarzon"]);
           <p class="text-xs text-ink-500 mb-3 font-mono">Franchise: {r.franchise} ({r.franchise_full})</p>
           <dl class="grid grid-cols-2 gap-y-1.5 text-sm" data-stats-for={r.slug}>
             <dt class="text-ink-500">High-confidence detections</dt>
-            <dd class="text-right font-mono tabular-nums text-ink-900" data-key="n_total_high">--</dd>
+            <dd class="text-right font-mono tabular-nums text-ink-900" data-key="n_total_high">Unavailable</dd>
             <dt class="text-ink-500">Candidate detections</dt>
-            <dd class="text-right font-mono tabular-nums text-ink-700" data-key="n_total_candidate">--</dd>
+            <dd class="text-right font-mono tabular-nums text-ink-700" data-key="n_total_candidate">Unavailable</dd>
             <dt class="text-ink-500">Cities with detections</dt>
-            <dd class="text-right font-mono tabular-nums text-ink-900" data-key="n_cities_with_detections">--</dd>
+            <dd class="text-right font-mono tabular-nums text-ink-900" data-key="n_cities_with_detections">Unavailable</dd>
             <dt class="text-ink-500">Served LGUs in franchise</dt>
             <dd class="text-right text-ink-700">{r.served_lgus.length}</dd>
             <dt class="text-ink-500">Calibration</dt>
             <dd class="text-right text-ink-700">{calibrated.has(r.slug) ? "Per-domain (v1.2), conservative" : "Uncalibrated, candidate inventory"}</dd>
           </dl>
           <p class="mt-4 text-xs text-ink-500 leading-relaxed" data-data-line>
-            Data files load on demand. Direct GeoJSON link
+            <span role="status" data-count-status></span> Direct GeoJSON link
             <a href={`/data/rooftop_solar_${r.slug}.geojson`} class="text-accent-steel no-underline">/data/rooftop_solar_{r.slug}.geojson</a>.
           </p>
         </article>
@@ -93,26 +93,43 @@ const calibrated = new Set(["cebu", "iloilo", "calabarzon"]);
   </section>
 
   <script>
-    // Client-side load of per-region stats. Each region's file may or may not
-    // exist at build time; this loader is forgiving.
     document.querySelectorAll<HTMLElement>("[data-stats-for]").forEach(async (el) => {
       const slug = el.dataset.statsFor;
+      const fields = el.querySelectorAll<HTMLElement>("dd[data-key]");
+      const status = el.closest("article")!.querySelector<HTMLElement>("[data-count-status]")!;
+      fields.forEach(field => { field.textContent = "Loading…"; });
+
+      let body: string;
       try {
-        const r = await fetch(`/data/city_detection_counts_${slug}.json`);
-        if (!r.ok) throw new Error(`HTTP ${r.status}`);
-        const data = await r.json();
-        const meta = data._meta || {};
-        for (const dd of el.querySelectorAll<HTMLElement>("dd[data-key]")) {
-          const k = dd.dataset.key as string;
-          if (k in meta) dd.textContent = String(meta[k]);
-        }
-      } catch (e) {
-        // File missing: mark the card as pending
-        const note = (el.closest("article")?.querySelector("[data-data-line]") as HTMLElement | null);
-        if (note) {
-          note.textContent = "Scan in progress or pending publication. The dataset will appear here once the per-region aggregator runs.";
+        const response = await fetch(`/data/city_detection_counts_${slug}.json`);
+        if (!response.ok) throw new Error();
+        body = await response.text();
+      } catch {
+        fields.forEach(field => { field.textContent = "Unavailable"; });
+        status.textContent = "Could not load regional counts. Try reloading the page.";
+        return;
+      }
+
+      let meta: Record<string, unknown> | undefined;
+      try {
+        const published = JSON.parse(body)?._meta;
+        if (published?.region === slug) meta = published;
+      } catch {
+        // Unreadable JSON has no usable metadata.
+      }
+
+      let available = 0;
+      for (const field of fields) {
+        const count = meta?.[field.dataset.key!];
+        if (typeof count === "number" && Number.isSafeInteger(count) && count >= 0) {
+          field.textContent = String(count);
+          available++;
+        } else {
+          field.textContent = "Unavailable";
         }
       }
+      if (!available) status.textContent = "Regional counts are missing or invalid.";
+      else if (available < fields.length) status.textContent = "Some counts are missing or invalid.";
     });
   </script>
 </Base>
