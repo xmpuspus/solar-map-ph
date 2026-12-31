@@ -101,4 +101,7 @@ test("map names unavailable layers and excludes them from the loaded count", asy
   assert.equal(await page.locator("#strip-total").textContent(), "657");
   assert.equal(await page.locator("#strip-cities").textContent(), "41");
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth === innerWidth));
+  // Keep at least a third of the first screen available to the map, even
+  // when the failed-layer notice wraps on a narrow phone.
+  assert.ok(await page.locator("#map").evaluate(el => el.getBoundingClientRect().top < innerHeight * 2 / 3));
 });

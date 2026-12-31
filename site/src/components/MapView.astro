@@ -22,7 +22,8 @@ import { surveyRegions } from "../data/region-definitions";
   </details>
 </section>
 
-<section class="max-w-6xl mx-auto px-6 mb-3">
+<div class="flex flex-col">
+<section class="w-full max-w-6xl mx-auto px-6 mt-4 md:mt-0 md:mb-3 order-last md:order-first" aria-label="Survey totals">
   <div class="grid grid-cols-2 md:grid-cols-4 gap-px bg-ink-300/30 border border-ink-300/30">
     <div class="bg-paper p-4">
       <div class="text-[10px] uppercase tracking-wider text-ink-500 font-mono">detected image tiles</div>
@@ -47,7 +48,7 @@ import { surveyRegions } from "../data/region-definitions";
   </div>
 </section>
 
-<div id="map-root" class="grid md:grid-cols-[1fr_400px] gap-4 px-6 max-w-6xl mx-auto">
+<div id="map-root" class="grid md:grid-cols-[minmax(0,1fr)_400px] gap-4 px-6 w-full max-w-6xl mx-auto">
   <div class="relative">
     <div id="map" class="w-full h-[70vh] md:h-[640px] rounded-md border border-ink-300/30 bg-ink-300/10"></div>
     <div id="map-loading" class="absolute top-3 left-1/2 -translate-x-1/2 z-20 bg-surface/95 border border-ink-300/40 rounded-full px-3 py-1 text-xs text-ink-700 shadow-sm">Loading detections…</div>
@@ -185,6 +186,7 @@ import { surveyRegions } from "../data/region-definitions";
       </div>
     </div>
   </aside>
+</div>
 </div>
 
 <section class="max-w-6xl mx-auto px-6 mt-10">

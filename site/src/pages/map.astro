@@ -13,21 +13,20 @@ import {
 } from "../data/stats";
 ---
 <Base title="Rooftop solar map · SolarMap.PH" pathname="/map" description="Explore satellite detections, panel outlines and detection density across Greater Metro Manila and seven other Philippine survey areas.">
-  <section class="max-w-6xl mx-auto px-6 pt-8 pb-4">
+  <section class="max-w-6xl mx-auto px-6 pt-6 md:pt-8 pb-4">
     <h1 class="text-3xl md:text-4xl mb-3 leading-tight">Rooftop solar survey map</h1>
     <p class="text-ink-700 max-w-prose leading-relaxed">
-      Greater Metro Manila has <strong>{totalDetections} detected image tiles</strong>, including {highConfidence} high-tier tiles and {candidates} candidates.
-      Among {inPolygonHigh} high-tier tiles inside mapped LGUs, {newHigh} ({newHighPct}%) had no solar tag within 200 m in the OpenStreetMap data we checked.
-      Switch areas to see detections across {crossDomainRegions} other parts of the Philippines.
-    </p>
-    <p class="text-xs text-ink-500 font-mono mt-4">
-      Greater Metro Manila detection layer generated {detectionGeneratedDate} (UTC).
+      Inspect satellite detections in Greater Metro Manila and {crossDomainRegions} other survey areas.
     </p>
   </section>
 
   <MapView />
 
   <section class="max-w-6xl mx-auto px-6 py-6 text-xs text-ink-500 leading-relaxed">
+    <p class="mb-2">
+      The Greater Metro Manila layer, generated {detectionGeneratedDate} (UTC), has <strong>{totalDetections} detected image tiles</strong>, including {highConfidence} high-tier tiles and {candidates} candidates.
+      Among {inPolygonHigh} high-tier tiles inside mapped LGUs, {newHigh} ({newHighPct}%) had no solar tag within 200 m in the OpenStreetMap data we checked.
+    </p>
     <p class="mb-2">High-tier detections reached 96% precision on the NCR holdout. The map uses local calibration in Cebu, Iloilo and Calabarzon as well. Use scores in other areas to prioritize manual review. The model can miss panels and mistake other surfaces for solar. See the <a href="/regions" class="text-accent-steel">regional counts and data downloads</a>.</p>
     <p class="mb-2">Nearby OpenStreetMap solar tags provide a point of comparison. The survey does not check utility, permit or other installation records. Public panel outlines exclude residential roofs. Read the <a href="/privacy" class="text-accent-steel">privacy policy</a> and <a href="/methodology" class="text-accent-steel">methodology</a>.</p>
     <p>Data from <a href="https://github.com/xmpuspus/solar-map-ph" class="text-accent-steel">SolarMap.PH</a> under CC BY 4.0. Imagery © Esri, Maxar, Earthstar Geographics. Building data © OpenStreetMap contributors.</p>
