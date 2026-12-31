@@ -34,7 +34,7 @@ help:
 	@echo "  make verify-sheets Rebuild verification 3x3 sheets for next active-learning round"
 	@echo "  make demo         Print summary of the calibrated bundle"
 	@echo "  make hash         Print sha256 of clf_v4.joblib"
-	@echo "  make hash-verify  Assert clf_v4.joblib matches the canonical sha256 ($(EXPECTED_HASH))"
+	@echo "  make hash-verify  Assert clf_v5.joblib matches the canonical sha256 ($(EXPECTED_HASH))"
 	@echo "  make plots        Render PR + ROC + reliability diagrams to docs/figures/"
 	@echo "  make status       Print partial-state inventory (dataset/clf/scan/aggregate timestamps)"
 	@echo "  make check-region-pii   Assert every region GeoJSON is point-tile only, no PII fields"

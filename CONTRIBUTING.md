@@ -17,20 +17,23 @@ python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 pip install pytest matplotlib
 
-# Verify the deterministic build before changing anything.
-make train          # rebuilds clf_v4.joblib from cached dataset_v4.npz
-make hash-verify    # asserts sha256 56900722a8427be4
-pytest tests/ -q    # 11 tests, ~1 second
+# Verify the tracked classifier without retraining.
+make -o detection/train/clf_v5.joblib hash-verify    # SHA-256 prefix 5cc0a093c5279fd9
+make test
+make check-region-pii
+python3 scripts/check_no_residential_leaks.py
 ```
 
-For the Astro site:
+For the Astro site, use Node 24, pnpm 9.12.3 and Chrome. The browser suites run against the local build with fixture responses.
 
 ```bash
 cd site
-pnpm install
+pnpm install --frozen-lockfile
 pnpm dev            # http://localhost:4321
 pnpm typecheck      # must be clean before opening a PR
 pnpm build          # production build, must succeed
+node --test tests/no-export.test.mjs tests/planning.test.mjs
+node --test tests/*.browser.mjs
 ```
 
 ## PR conventions
@@ -55,7 +58,7 @@ Never silence a failing test by editing the assertion. If the test was wrong, do
 ## Code style
 
 - Python: 3.11+, `ruff format`, `ruff check`. No `bare except:` outside of the documented urllib-retry shims.
-- TypeScript: strict mode, Astro 5, no `any` in new code unless cast at a library boundary.
+- TypeScript: strict mode, Astro 7, no `any` in new code unless cast at a library boundary.
 - Markdown: no em-dashes anywhere (use `--`, comma, or period). Match the existing tone in `README.md`.
 
 ## Reporting a security issue
