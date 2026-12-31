@@ -4,6 +4,7 @@ All notable changes to SolarMap.PH are documented here. The format follows [Keep
 
 ## [Unreleased]
 
+- Show first-year bill reductions without export credits alongside the quote comparison and flag when recovering the extra cost depends on those credits.
 - Link quote comparisons and city estimates to the safety checklist and the official DOE Solar PV Installer Registry.
 - Improve keyboard access, address suggestions, mobile quote errors, survey navigation and diagrams. Direct private removal requests to email.
 - Compare two solar quotes with monthly sunlight, daytime use, dated utility examples and optional export credits. Print a brief or download both monthly series.

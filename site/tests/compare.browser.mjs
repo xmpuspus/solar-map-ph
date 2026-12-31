@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { chromium } from "playwright";
 
-test("compare two quotes locally, adjust usage, export and reset", async t => {
+async function comparisonPage(t) {
   const browser = await chromium.launch(process.env.CHROMIUM_PATH
     ? { executablePath: process.env.CHROMIUM_PATH } : { channel: "chrome" });
   t.after(() => browser.close());
@@ -21,6 +21,12 @@ test("compare two quotes locally, adjust usage, export and reset", async t => {
     return route.abort();
   });
   page.setDefaultTimeout(6000);
+  t.after(() => assert.deepEqual(errors, []));
+  return page;
+}
+
+test("compare two quotes locally, adjust usage, export and reset", async t => {
+  const page = await comparisonPage(t);
   await page.goto("http://localhost/compare/#bill=6000&kwh=100&area=30");
   await page.waitForSelector("#comparison");
   const amount = () => page.locator('[data-metric="value"] td').allTextContents();
@@ -87,5 +93,64 @@ test("compare two quotes locally, adjust usage, export and reset", async t => {
   assert.equal(await page.inputValue("#area"), "24");
   assert.equal(await page.inputValue("#kwh"), "120");
   assert.equal(page.url(), "http://localhost/compare/");
-  assert.deepEqual(errors, []);
+});
+
+test("compare household use without approved export credits on mobile and in print", async t => {
+  const page = await comparisonPage(t);
+  await page.goto("http://localhost/compare/");
+  await page.waitForSelector("#comparison");
+  const note = page.locator(".insight #without-credits");
+  const amounts = metric => page.locator(`[data-metric="${metric}"] td`).allTextContents();
+  assert.equal(await note.isVisible(), false);
+  await page.click("#advanced summary");
+  await page.check("#export");
+  assert.equal(await note.isVisible(), false);
+  await page.fill("#credit", "5");
+  console.log(await page.innerText(".insight"), await amounts("value"), await amounts("avoided"));
+  assert.equal(await note.isVisible(), true);
+  const original = await note.innerText();
+  assert.match(original, /Without export credits.*A ₱30,000.*B ₱30,000/);
+  assert.match(original, /extra cost.*depends on export credits/i);
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
+  await page.emulateMedia({ media: "print" });
+  assert.equal(await note.isVisible(), true);
+  assert.equal(await note.innerText(), original);
+  await page.emulateMedia({ media: "screen" });
+
+  await page.uncheck("#export");
+  assert.equal(await note.isVisible(), false);
+  assert.deepEqual(await amounts("value"), ["₱30,000", "₱30,000"]);
+  await page.check("#export");
+  await page.fill("#credit", "5");
+  await page.fill("#priceB", "195000");
+  assert.doesNotMatch(await note.innerText(), /extra cost/);
+  await page.fill("#priceB", "150000");
+  assert.doesNotMatch(await note.innerText(), /extra cost/);
+  await page.fill("#sizeA", "5");
+  await page.fill("#sizeB", "3");
+  assert.match(await note.innerText(), /extra cost.*depends on export credits/i);
+  await page.fill("#sizeA", "3");
+  await page.fill("#sizeB", "5");
+  await page.fill("#priceB", "325000");
+  // Half this load just exceeds A's December generation of 245.53488 kWh.
+  await page.fill("#kwh", "491.07");
+  assert.match(await page.innerText("#detail"), /to recover/);
+  assert.equal(...await amounts("avoided"));
+  assert.doesNotMatch(await note.innerText(), /extra cost/);
+  await page.fill("#kwh", "");
+  await page.fill("#credit", "100");
+  assert.deepEqual(await amounts("value"), ["₱60,000", "₱60,000"]);
+  assert.doesNotMatch(await note.innerText(), /extra cost/);
+  await page.fill("#credit", "5");
+  await page.fill("#kwh", "0");
+  assert.match(await note.innerText(), /A ₱0.*B ₱0/);
+  await page.fill("#kwh", "2000");
+  await page.fill("#bill", "50000");
+  assert.deepEqual(await amounts("credited"), ["₱0", "₱0"]);
+  assert.doesNotMatch(await note.innerText(), /extra cost/);
+  await page.fill("#credit", "");
+  assert.equal(await note.isVisible(), false);
+  assert.equal(await page.isDisabled("#csv"), true);
+  await page.click("#reset");
+  assert.equal(await note.isVisible(), false);
 });
