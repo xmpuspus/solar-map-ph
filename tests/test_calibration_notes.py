@@ -1,0 +1,33 @@
+"""Check that the download note refresh changes metadata only."""
+
+import json
+
+import pytest
+
+from detection.scan import recalibrate_region_detections as recalibrate
+
+
+def test_note_refresh_preserves_features_and_counts(tmp_path, monkeypatch):
+    monkeypatch.setattr(recalibrate, "DATA_DIR", tmp_path)
+    document = {
+        "type": "FeatureCollection",
+        "features": [{"properties": {"calibrated": True, "score_calibrated": 0.87}}],
+        "_meta": {
+            "region": "cebu",
+            "calibration": "Per-domain Platt (clf_v5, scan-realistic holdout)",
+            "calibrated": True,
+            "n_high_confidence": 1,
+            "calibration_note": "Stale",
+        },
+    }
+    cebu = tmp_path / "rooftop_solar_cebu.geojson"
+    iloilo = tmp_path / "rooftop_solar_iloilo.geojson"
+    cebu.write_text(json.dumps(document))
+    iloilo.write_text(json.dumps({"_meta": {"region": "iloilo", "calibrated": False}}))
+    with pytest.raises(ValueError, match=iloilo.name):
+        recalibrate.refresh_calibration_notes(["cebu", "iloilo"])
+    assert json.loads(cebu.read_text()) == document
+
+    recalibrate.refresh_calibration_notes(["cebu"])
+    document["_meta"]["calibration_note"] = recalibrate.CALIBRATION_NOTE
+    assert json.loads(cebu.read_text()) == document

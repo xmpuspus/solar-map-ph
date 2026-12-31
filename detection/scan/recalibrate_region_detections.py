@@ -24,16 +24,18 @@ Uncalibrated regions (davao/cdo/legazpi/bacolod) are left untouched
 (calibrated:false stays implicit; they remain honest candidate inventory).
 
 Run:
-    python detection/scan/recalibrate_region_detections.py
+    python3 detection/scan/recalibrate_region_detections.py
+
+Refresh the scope note in already-calibrated downloads without loading the model:
+    python3 detection/scan/recalibrate_region_detections.py --refresh-calibration-notes
 """
 
 from __future__ import annotations
 
+import argparse
 import json
 import sys
 from pathlib import Path
-
-import numpy as np
 
 ROOT = Path(__file__).resolve().parents[2]
 DATA_DIR = ROOT / "site" / "public" / "data"
@@ -44,21 +46,61 @@ CALIB = ROOT / "detection" / "train" / "v5_region_holdout" / "clf_v5_calibration
 
 HIGH = 0.85
 CAND = 0.70
+CALIBRATION_NOTE = (
+    "Tiles with a calibrated score were selected by clf_v4 and rescored with "
+    "clf_v5 using a Platt fit from a regional holdout. Coverage and recall "
+    "still depend on the original clf_v4 scan."
+)
+
+
+def refresh_calibration_notes(regions: list[str]) -> None:
+    # Validate every download before writing any of them.
+    updates = []
+    for slug in regions:
+        path = DATA_DIR / f"rooftop_solar_{slug}.geojson"
+        original = path.read_text(encoding="utf-8")
+        collection = json.loads(original)
+        meta = collection["_meta"]
+        if (
+            meta.get("region") != slug
+            or meta.get("calibrated") is not True
+            or not meta.get("calibration", "").startswith("Per-domain Platt (clf_v5,")
+            or not any(
+                f["properties"].get("calibrated") is True
+                and isinstance(f["properties"].get("score_calibrated"), (int, float))
+                for f in collection["features"]
+            )
+        ):
+            raise ValueError(f"{path.name} does not contain locally calibrated clf_v5 scores")
+
+        meta["calibration_note"] = CALIBRATION_NOTE
+        updated = json.dumps(collection)
+        if updated != original:
+            updates.append((path, updated))
+
+    for path, updated in updates:
+        path.write_text(updated, encoding="utf-8")
+        print(f"[recal] refreshed calibration note: {path.name}")
 
 
 def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--refresh-calibration-notes", action="store_true")
+    args = parser.parse_args()
     calib = json.loads(CALIB.read_text())
     platt = {
-        s: v["platt"]
-        for s, v in calib["regions"].items()
-        if v.get("calibration_status") == "calibrated"
+        s: v["platt"] for s, v in calib["regions"].items() if v.get("calibration_status") == "calibrated"
     }
     if not platt:
         print("[recal] no calibrated regions in clf_v5_calibration.json", file=sys.stderr)
         return 1
+    if args.refresh_calibration_notes:
+        refresh_calibration_notes(list(platt))
+        return 0
     print(f"[recal] calibrated regions: {sorted(platt)}")
 
     import joblib
+    import numpy as np
 
     sys.path.insert(0, str(SCAN_DIR))
     from ncr_scan import embed_batch, load_clip
@@ -120,6 +162,8 @@ def main() -> int:
             f"Calibrated scores on the clf_v4-selected detection set "
             f"(precision calibrated; recall clf_v4-bounded, no re-scan)."
         )
+        if cal_scores:
+            gj["_meta"]["calibration_note"] = CALIBRATION_NOTE
         gj["_meta"]["calibrated"] = True
         gj["_meta"]["n_high_confidence"] = tiers["high"]
         gj["_meta"]["n_candidate"] = tiers["candidate"]
@@ -136,10 +180,18 @@ def main() -> int:
                 city = pr.get("lgu_name")
                 if not city:
                     continue
-                c = per_city.setdefault(city, {"name": city, "province": pr.get("province"),
-                                                "n_high": 0, "n_candidate": 0,
-                                                "n_low_confidence": 0, "n_new_high": 0,
-                                                "sum_kwp_high": 0.0})
+                c = per_city.setdefault(
+                    city,
+                    {
+                        "name": city,
+                        "province": pr.get("province"),
+                        "n_high": 0,
+                        "n_candidate": 0,
+                        "n_low_confidence": 0,
+                        "n_new_high": 0,
+                        "sum_kwp_high": 0.0,
+                    },
+                )
                 t = pr.get("tier")
                 if t == "high":
                     c["n_high"] += 1
@@ -159,9 +211,11 @@ def main() -> int:
             cc_path.write_text(json.dumps(cc, indent=1))
 
         summary[slug] = tiers
-        print(f"[recal] {slug:11s} calibrated: high={tiers['high']} "
-              f"candidate={tiers['candidate']} low_confidence={tiers['low_confidence']} "
-              f"(was clf_v4-tiered)")
+        print(
+            f"[recal] {slug:11s} calibrated: high={tiers['high']} "
+            f"candidate={tiers['candidate']} low_confidence={tiers['low_confidence']} "
+            f"(was clf_v4-tiered)"
+        )
 
     print(f"\n[recal] done: {summary}")
     return 0
