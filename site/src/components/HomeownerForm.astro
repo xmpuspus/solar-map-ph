@@ -218,7 +218,7 @@ import { clientTariff } from "../data/tariff";
         <a class="btn my-3 no-underline" href="/compare#bill=${monthlyBillPhp}&amp;area=${opts.area}${billedEnergy.value ? "&amp;kwh=" + billedEnergy.valueAsNumber : ""}">Compare system sizes and quotes →</a>
         <p class="mt-3">Estimated installation cost: ${fmtCurrency(installCost)}.</p>
         <p class="text-xs text-ink-500 mt-3">
-          We assume 80% usable roof area at 0.15 kWp/m². NASA POWER sunlight for Greater Metro Manila at ${TARIFF.performancePercent}% performance gives ${Math.round(TARIFF.yieldKwhPerKwpPerYear)} kWh/kWp/yr. <a href="/methodology#planner">Calculation</a>. We use the ${RATE_AS_OF} Meralco residential rate, which Meralco resets monthly. Install cost is ${fmtCurrency(INSTALL_COST_PHP_PER_KWP)}/kWp, mid-range for a ${fmtCurrency(INSTALL_COST_LOW)} to ${fmtCurrency(INSTALL_COST_HIGH)} market as of ${INSTALL_AS_OF}. Talk to a certified installer before deciding.
+          We assume 80% usable roof area at 0.15 kWp/m². NASA POWER sunlight for Greater Metro Manila at ${TARIFF.performancePercent}% performance gives ${Math.round(TARIFF.yieldKwhPerKwpPerYear)} kWh/kWp/yr. <a href="/methodology#planner">Calculation</a>. We use the ${RATE_AS_OF} Meralco residential rate, which Meralco resets monthly. Install cost is ${fmtCurrency(INSTALL_COST_PHP_PER_KWP)}/kWp, mid-range for a ${fmtCurrency(INSTALL_COST_LOW)} to ${fmtCurrency(INSTALL_COST_HIGH)} market as of ${INSTALL_AS_OF}. Talk to a certified installer before deciding. <a href="/safety#checklist">Verify your installer</a> using the DOE registry and safety checklist.
         </p>
       </div>
 

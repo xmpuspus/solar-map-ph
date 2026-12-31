@@ -486,3 +486,49 @@ test('city estimates keep household fields out of native submissions without Jav
   assert.ok(await page.locator('#me-form [type=submit]').isDisabled());
   assert.match(await page.locator('#me-form').innerText(), /Enable JavaScript/);
 });
+
+for (const id of ['compare', 'me']) {
+  test(id + ' reaches the installer registry by keyboard without sharing inputs', async t => {
+    const { page } = await offlinePage(t, id);
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.route(origin + '/compare/', route => route.fulfill({ path: 'dist/compare/index.html' }));
+    await page.route(origin + '/safety', route => route.fulfill({ path: 'dist/safety/index.html' }));
+    const registry = 'https://doe.gov.ph/official-doe-solar-pv-installer-registry';
+    const requests = [];
+    await page.route(registry, route => {
+      const req = route.request();
+      requests.push([req.method(), req.url(), req.headers().referer, req.postData()]);
+      return route.fulfill({ body: 'Registry fixture', contentType: 'text/plain' });
+    });
+    if (id === 'compare') {
+      await page.goto(origin + '/compare/#bill=6000&kwh=100&area=30');
+      await page.fill('#rate', '12');
+      assert.deepEqual(await page.locator('[data-metric="value"] td').allTextContents(), ['₱7,200', '₱7,200']);
+      await page.fill('#rate', '-1');
+      assert.ok(await page.isHidden('#comparison'));
+    } else {
+      await page.goto(origin + '/me/');
+      await page.fill('#me-address', 'Taguig');
+      await page.press('#me-address', 'Enter');
+      await page.locator('#me-results').waitFor();
+    }
+    const section = id === 'me' ? page.locator('#me-results') : page.locator('section').filter({ has: page.getByText('Before you sign', { exact: true }) }).last();
+    const link = section.getByRole('link', { name: /verify your installer/i });
+    assert.equal(await link.count(), 1);
+    assert.equal(await link.getAttribute('href'), '/safety#checklist');
+    await link.press('Enter');
+    await page.waitForURL(origin + '/safety#checklist');
+    const heading = page.locator('#checklist');
+    await heading.waitFor();
+    assert.ok(await heading.evaluate(el => el.getBoundingClientRect().top >= document.querySelector('header').getBoundingClientRect().bottom));
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    await page.keyboard.press('Tab');
+    const directory = page.locator('#checklist + ul a').first();
+    assert.ok(await directory.evaluate(el => el === document.activeElement));
+    assert.equal(await directory.getAttribute('href'), registry);
+    assert.deepEqual(requests, []);
+    await page.keyboard.press('Enter');
+    await page.waitForURL(registry);
+    assert.deepEqual(requests, [['GET', registry, undefined, null]]);
+  });
+}
