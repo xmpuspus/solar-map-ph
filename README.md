@@ -67,7 +67,7 @@ node --test tests/no-export.test.mjs tests/planning.test.mjs
 node --test tests/*.browser.mjs
 ```
 
-To refresh the walkthrough, serve `site/dist` on localhost port 4321. From `site/` run `node scripts/record-planner.mjs` with Chrome, Playwright’s video recorder and FFmpeg installed. It writes `docs/screenshots/map-hero.gif`. Run `node scripts/verify-live.mjs https://solarmap.ph` after deployment to check the public data, rendered pages and live lookup providers.
+To refresh the walkthrough, serve `site/dist` on localhost port 4321. From `site/` run `node scripts/record-planner.mjs` with Chrome, Playwright’s video recorder and FFmpeg installed. It writes `docs/screenshots/map-hero.gif`. To encode an existing capture, run `node scripts/record-planner.mjs --from-video path/to/recording.webm`. Run `node scripts/verify-live.mjs https://solarmap.ph` after deployment to check the public data, rendered pages and live lookup providers.
 
 ## Detection pipeline (reproducible)
 
