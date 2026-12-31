@@ -58,7 +58,7 @@ const video = dir + "/planner.webm";
 renameSync(await page.video().path(), video);
 const palette = dir + "/palette.png";
 // Trim the blank area below Chrome’s 768 px capture on headless hosts.
-const filter = "crop=1280:768:0:0,fps=10,scale=1080:-2:flags=lanczos";
+const filter = "crop=1280:768:0:0,fps=8,scale=1000:-2:flags=lanczos";
 const ffmpeg = args => execFileSync("ffmpeg", ["-v","error","-y","-ss","0.45","-i",video,...args]);
 ffmpeg(["-vf", filter + ",palettegen=max_colors=256:stats_mode=diff", "-frames:v", "1", palette]);
 ffmpeg(["-i",palette,"-lavfi",filter + " [x];[x][1:v] paletteuse=dither=bayer:bayer_scale=5:diff_mode=rectangle",
