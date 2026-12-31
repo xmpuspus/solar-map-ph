@@ -1,7 +1,5 @@
 # SolarMap.PH pipeline targets.
-# Targets are ordered so `make all` reproduces clf_v4 + the calibrated
-# bundle from a clean checkout; `make train` is the deterministic subset
-# that runs from the cached dataset_v4.npz embeddings (no network).
+# Training and calibration use v5. The published NCR scan uses v4.
 
 PY := python3
 DETECTION := detection
@@ -27,13 +25,13 @@ GEOJSON := $(DATA)/rooftop_solar_ncr.geojson
 help:
 	@echo "SolarMap.PH pipeline targets:"
 	@echo "  make all          Full pipeline: dataset to train to calibrate to scan to aggregate"
-	@echo "  make train        Train clf_v4 from cached dataset_v4.npz (deterministic, no network)"
+	@echo "  make train        Train clf_v5 from dataset_v5.npz"
 	@echo "  make calibrate    Holdout split + Platt sigmoid (+ isotonic comparison)"
 	@echo "  make scan         Re-classify cached tiles with clf_v4"
 	@echo "  make aggregate    Build GeoJSON + OSM cross-match"
 	@echo "  make verify-sheets Rebuild verification 3x3 sheets for next active-learning round"
 	@echo "  make demo         Print summary of the calibrated bundle"
-	@echo "  make hash         Print sha256 of clf_v4.joblib"
+	@echo "  make hash         Print sha256 of clf_v5.joblib"
 	@echo "  make hash-verify  Assert clf_v5.joblib matches the canonical sha256 ($(EXPECTED_HASH))"
 	@echo "  make plots        Render PR + ROC + reliability diagrams to docs/figures/"
 	@echo "  make status       Print partial-state inventory (dataset/clf/scan/aggregate timestamps)"
