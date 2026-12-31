@@ -36,7 +36,7 @@ before(async () => {
 });
 after(async () => browser?.close());
 
-async function calculator(t, id, mode = '') {
+async function offlinePage(t, id, mode) {
   const page = await browser.newPage({ offline: true, serviceWorkers: 'block', locale: 'en-US' });
   page.setDefaultTimeout(8000);
   const errors = [], providers = new Set();
@@ -59,6 +59,7 @@ async function calculator(t, id, mode = '') {
     };
     if (url.origin === origin) {
       if (url.search || req.method() !== 'GET') return reject();
+      if (id === 'regions' && path === '/regions/') return route.fulfill({ path: 'dist/regions/index.html' });
       if (path === '/' || path === '/me/') return route.fulfill({ path: 'dist' + path + 'index.html' });
       if (/^\/_astro\/[\w.-]+\.(js|css|woff2)$/.test(path)) return route.fulfill({ path: 'dist' + path });
       if (path === '/favicon.svg') return route.fulfill({ status: 204 });
@@ -93,6 +94,11 @@ async function calculator(t, id, mode = '') {
     }
     return reject();
   });
+  return { page, providers };
+}
+
+async function calculator(t, id, mode = '') {
+  const { page, providers } = await offlinePage(t, id, mode);
   await page.goto(origin + (id === 'me' ? '/me/' : '/'));
   const result = page.locator('#' + id + '-results');
   const status = page.locator('#' + id + '-status');
@@ -353,3 +359,59 @@ for (const [id, size] of [['me', 12], ['roof', 9.7]]) {
     }
   });
 }
+
+test('regions preserve published counts, including zero, and calibration labels', async t => {
+  const { page } = await offlinePage(t, 'regions');
+  const release = Promise.withResolvers();
+  t.after(release.resolve);
+  await page.route(origin + '/data/city_detection_counts_*.json', async route => {
+    await release.promise;
+    return route.fulfill({ path: 'dist' + new URL(route.request().url()).pathname });
+  });
+  await page.goto(origin + '/regions/');
+  const loading = await page.locator('[data-region] dd[data-key]').allTextContents();
+  release.resolve();
+  for (const slug of ['cebu', 'davao', 'iloilo', 'cdo', 'legazpi', 'calabarzon', 'bacolod']) {
+    const card = page.locator('[data-region=' + slug + ']');
+    const meta = read('city_detection_counts_' + slug + '.json')._meta;
+    const counts = [meta.n_total_high, meta.n_total_candidate, meta.n_cities_with_detections].map(String);
+    await card.locator('dd[data-key]').last().filter({ hasText: counts[2] }).waitFor();
+    assert.deepEqual(await card.locator('dd[data-key]').allTextContents(), counts);
+    assert.match(await card.innerText(), ['cebu', 'iloilo', 'calabarzon'].includes(slug)
+      ? /Per-domain \(v1.2\), conservative/ : /Uncalibrated, candidate inventory/);
+  }
+  assert.deepEqual(loading, Array(21).fill('Loading…'));
+});
+
+test('regions separate partial counts, unreadable metadata and load failures', async t => {
+  const { page } = await offlinePage(t, 'regions');
+  await page.route(origin + '/data/city_detection_counts_*.json', route => {
+    const slug = route.request().url().match(/counts_(\w+)\.json$/)[1];
+    if (slug === 'cebu') return route.fulfill({ status: 503 });
+    if (slug === 'davao') return route.abort();
+    if (slug === 'iloilo') return route.fulfill({ body: '{' });
+    if (slug === 'cdo') return route.fulfill({ json: {} });
+    const meta = {
+      legazpi: { region: slug, n_total_high: 0, n_total_candidate: '1' },
+      calabarzon: { region: slug, n_total_high: -1, n_total_candidate: 1.5, n_cities_with_detections: {} },
+      bacolod: read('city_detection_counts_cebu.json')._meta,
+    };
+    return route.fulfill({ json: { _meta: meta[slug] } });
+  });
+  await page.goto(origin + '/regions/');
+  await page.waitForLoadState('networkidle');
+  const observed = {};
+  for (const slug of ['cebu', 'davao', 'iloilo', 'cdo', 'legazpi', 'calabarzon', 'bacolod']) {
+    const card = page.locator('[data-region=' + slug + ']');
+    observed[slug] = await card.locator('dd[data-key]').allTextContents();
+  }
+  console.log('Regional count fixtures', observed);
+  assert.doesNotMatch(await page.locator('main').innerText(), /scan in progress|pending publication/i);
+  for (const [slug, values] of Object.entries(observed)) {
+    const card = page.locator('[data-region=' + slug + ']');
+    assert.deepEqual(values, [slug === 'legazpi' ? '0' : 'Unavailable', 'Unavailable', 'Unavailable']);
+    assert.match(await card.innerText(), ['cebu', 'davao'].includes(slug) ? /could not load/i
+      : slug === 'legazpi' ? /some counts/i : /missing or invalid/i);
+    assert.equal(await card.locator('a').getAttribute('href'), '/data/rooftop_solar_' + slug + '.geojson');
+  }
+});
