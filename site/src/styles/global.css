@@ -16,8 +16,8 @@
     --ink-900: 11 18 32;
     --ink-700: 34 50 74;
     --ink-500: 68 81 112;
-    --ink-300: 142 152 172;
-    --accent-steel: 58 110 165;
+    --ink-300: 122 133 153;
+    --accent-steel: 47 98 151;
     --accent-coral: 217 119 87;
     --accent-coral-dark: 168 67 30;
     /* Map basemap treatment. Light leaves the OSM raster alone. */
@@ -34,7 +34,7 @@
       --ink-900: 238 242 247;
       --ink-700: 194 204 218;
       --ink-500: 148 161 180;
-      --ink-300: 91 103 121;
+      --ink-300: 111 126 145;
       --accent-steel: 124 176 232;
       --accent-coral: 240 144 107;
       --accent-coral-dark: 245 178 150;
@@ -51,7 +51,7 @@
     --ink-900: 238 242 247;
     --ink-700: 194 204 218;
     --ink-500: 148 161 180;
-    --ink-300: 91 103 121;
+    --ink-300: 111 126 145;
     --accent-steel: 124 176 232;
     --accent-coral: 240 144 107;
     --accent-coral-dark: 245 178 150;
@@ -63,8 +63,9 @@
   body {
     @apply bg-paper text-ink-900 antialiased;
   }
+  main :is(code, a), footer { overflow-wrap:anywhere }
+  main:focus { outline:none }
   html {
-    scroll-behavior: smooth;
     /* The header is sticky, so an anchor jump has to clear it or the target
        heading lands underneath. 4.5rem covers the 56px bar plus a gap. */
     scroll-padding-top: 4.5rem;
@@ -95,13 +96,18 @@
   input, select, textarea {
     @apply bg-surface text-ink-900;
   }
-  ::placeholder {
+  input::placeholder, textarea::placeholder {
     @apply text-ink-500;
     opacity: 1;
   }
 }
 
 @layer components {
+  .skip-link {
+    @apply fixed left-3 top-2 z-50 rounded-md bg-ink-900 text-paper px-4 py-3;
+    transform:translateY(-150%);
+  }
+  .skip-link:focus { transform:none }
   .card {
     @apply bg-surface border border-ink-300/40 rounded-md p-5 shadow-sm;
   }
@@ -153,6 +159,22 @@
     opacity: 1;
     transform: none;
   }
+}
+
+@media print {
+  .skip-link { display:none }
+}
+
+@media screen {
+  header a, header button { display:inline-flex; align-items:center; min-height:44px; min-width:44px }
+  header nav a[aria-current] { text-decoration:underline; text-underline-offset:.35rem }
+  header details nav { max-height:calc(100dvh - 5rem); overflow-y:auto; overscroll-behavior:contain }
+  header details nav a, header details nav button { width:100% }
+  main .btn, main button, main summary, main [role=option], main input:not([type=checkbox]), main select { min-height:44px }
+  main button { min-width:44px }
+  main button:disabled { cursor:not-allowed; opacity:.6 }
+  main :is(input:not([type=checkbox]),select) { font-size:1rem }
+  main :is(input,select):focus-visible, main button:focus-visible { outline:3px solid rgb(var(--accent-steel)); outline-offset:2px }
 }
 
 /* MOTION_INTENSITY is 3 on this project, and every animated element still has

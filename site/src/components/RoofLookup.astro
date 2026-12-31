@@ -28,7 +28,7 @@ import { clientTariff } from "../data/tariff";
       />
       <ul
         id="roof-address-suggest"
-        role="listbox"
+        role="listbox" aria-label="Address suggestions"
         class="hidden absolute z-30 left-0 right-0 mt-1 max-h-72 overflow-y-auto bg-surface border border-ink-300 rounded-md shadow-lg"
       ></ul>
     </div>
@@ -48,7 +48,7 @@ import { clientTariff } from "../data/tariff";
       <input
         id="roof-bill"
         required
-        type="number"
+        type="number" inputmode="decimal"
         min="500"
         max="100000"
         value="8000"
@@ -897,104 +897,90 @@ import { clientTariff } from "../data/tariff";
   let acActiveIdx = -1;
   let acPicked: AddressSuggestion | null = null;
   let acTimer: ReturnType<typeof setTimeout> | null = null;
-  let acLastQuery = "";
+  let acVersion = 0;
 
   function escapeHtml(s: string): string {
     return s.replace(/[<>&'"]/g, (c) => ({"<":"&lt;",">":"&gt;","&":"&amp;","'":"&#39;","\"":"&quot;"}[c] as string));
   }
 
-  function renderSuggestions() {
-    if (acSuggestions.length === 0) {
-      suggestList.classList.add("hidden");
-      suggestList.innerHTML = "";
-      addrInput.setAttribute("aria-expanded", "false");
-      return;
-    }
-    suggestList.classList.remove("hidden");
-    addrInput.setAttribute("aria-expanded", "true");
-    suggestList.innerHTML = acSuggestions.map((s, i) => `
-      <li role="option" aria-selected="${i === acActiveIdx}">
-        <button type="button" data-idx="${i}"
-          class="w-full text-left px-3 py-2 text-sm border-b border-ink-300/30 last:border-b-0 ${i === acActiveIdx ? 'bg-ink-100' : 'hover:bg-ink-100'}">
-          <div class="text-ink-900">${escapeHtml(s.label || s.sub || "(no label)")}</div>
-          ${s.sub ? `<div class="text-xs text-ink-500">${escapeHtml(s.sub)}</div>` : ""}
-        </button>
-      </li>
-    `).join("");
-    suggestList.querySelectorAll<HTMLButtonElement>("button[data-idx]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const idx = parseInt(btn.dataset.idx!, 10);
-        pickSuggestion(acSuggestions[idx]);
-      });
-    });
+  function closeSuggestions() {
+    acVersion++;
+    if (acTimer) clearTimeout(acTimer);
+    acSuggestions = [];
+    acActiveIdx = -1;
+    suggestList.classList.add("hidden");
+    suggestList.replaceChildren();
+    addrInput.setAttribute("aria-expanded", "false");
+    addrInput.removeAttribute("aria-activedescendant");
   }
 
   function pickSuggestion(s: AddressSuggestion) {
     invalidateLookup();
     acPicked = s;
     addrInput.value = [s.label, s.sub].filter(Boolean).join(", ");
-    suggestList.classList.add("hidden");
-    suggestList.innerHTML = "";
-    acActiveIdx = -1;
-    addrInput.setAttribute("aria-expanded", "false");
+    closeSuggestions();
+    addrInput.focus({ preventScroll:true });
   }
 
-  async function refreshSuggestions(q: string) {
-    if (q === acLastQuery) return;
-    acLastQuery = q;
-    let features: any[] = [];
+  async function refreshSuggestions(q: string, version: number) {
     try {
-      features = await photonSearch(q, 8);
+      const features = await photonSearch(q, 8);
+      if (version !== acVersion || q !== addrInput.value.trim()) return;
+      acSuggestions = features.map(photonFeatureToLabel).filter(s => s.label || s.sub);
     } catch {
-      // Autocomplete fails silently; the user can still submit and we'll
-      // surface a "service busy" message there if it's actually down.
-      features = [];
+      if (version === acVersion) status.textContent = "Suggestions unavailable. You can still enter an address and submit it.";
+      return;
     }
-    if (q !== acLastQuery || q !== addrInput.value.trim()) return;   // stale
-    acSuggestions = features.map(photonFeatureToLabel).filter((s) => s.label || s.sub);
-    acActiveIdx = -1;
-    renderSuggestions();
+    if (!acSuggestions.length) return;
+    suggestList.classList.remove("hidden");
+    addrInput.setAttribute("aria-expanded", "true");
+    acSuggestions.forEach((s, i) => {
+      const option = document.createElement("li");
+      option.id = "roof-option-" + i;
+      option.role = "option";
+      option.setAttribute("aria-selected", "false");
+      option.className = "cursor-pointer px-3 py-2 text-sm border-b border-ink-300/30 hover:bg-paper-alt aria-selected:bg-ink-900 aria-selected:text-paper";
+      option.textContent = [s.label, s.sub].filter(Boolean).join(", ");
+      option.addEventListener("mousedown", e => e.preventDefault());
+      option.addEventListener("click", () => pickSuggestion(s));
+      suggestList.append(option);
+    });
   }
 
   addrInput.addEventListener("input", () => {
     acPicked = null;
+    closeSuggestions();
     const q = addrInput.value.trim();
-    if (acTimer) clearTimeout(acTimer);
-    if (q.length < 3) {
-      acLastQuery = "";
-      acSuggestions = [];
-      renderSuggestions();
+    const version = acVersion;
+    if (q.length >= 3) acTimer = setTimeout(() => refreshSuggestions(q, version), 250);
+  });
+
+  addrInput.addEventListener("keydown", e => {
+    if (e.isComposing) return;
+    if (e.key === "Escape" || e.key === "Tab") {
+      closeSuggestions();
       return;
     }
-    acTimer = setTimeout(() => refreshSuggestions(q), 250);
-  });
-
-  addrInput.addEventListener("keydown", (e) => {
-    if (suggestList.classList.contains("hidden")) return;
-    if (e.key === "ArrowDown") {
-      e.preventDefault();
-      acActiveIdx = Math.min(acSuggestions.length - 1, acActiveIdx + 1);
-      renderSuggestions();
-    } else if (e.key === "ArrowUp") {
-      e.preventDefault();
-      acActiveIdx = Math.max(0, acActiveIdx - 1);
-      renderSuggestions();
-    } else if (e.key === "Enter" && acActiveIdx >= 0) {
+    if (!acSuggestions.length) return;
+    if (e.key === "Enter" && acActiveIdx >= 0) {
       e.preventDefault();
       pickSuggestion(acSuggestions[acActiveIdx]);
-    } else if (e.key === "Escape") {
-      suggestList.classList.add("hidden");
-      acActiveIdx = -1;
+    } else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      const last = acSuggestions.length - 1;
+      suggestList.children[acActiveIdx]?.setAttribute("aria-selected", "false");
+      acActiveIdx = e.key === "ArrowDown" ? Math.min(last, acActiveIdx + 1)
+        : acActiveIdx === -1 ? last : Math.max(0, acActiveIdx - 1);
+      const active = suggestList.children[acActiveIdx];
+      active.setAttribute("aria-selected", "true");
+      addrInput.setAttribute("aria-activedescendant", active.id);
+      active.scrollIntoView({block:"nearest", behavior:"instant"});
     }
   });
 
-  document.addEventListener("click", (e) => {
+  document.addEventListener("click", e => {
     const target = e.target as Node;
-    if (!addrInput.contains(target) && !suggestList.contains(target)) {
-      suggestList.classList.add("hidden");
-      acActiveIdx = -1;
-      addrInput.setAttribute("aria-expanded", "false");
-    }
+    if (!addrInput.contains(target) && !suggestList.contains(target)) closeSuggestions();
   });
 
   // Selecting a sample only fills the form. Submit performs the lookup.
@@ -1004,10 +990,7 @@ import { clientTariff } from "../data/tariff";
       addrInput.value = btn.dataset.fill!;
       addrInput.focus();
       acPicked = null;
-      if (acTimer) clearTimeout(acTimer);
-      acLastQuery = "";
-      acSuggestions = [];
-      renderSuggestions();
+      closeSuggestions();
     });
   });
 
@@ -1055,11 +1038,7 @@ import { clientTariff } from "../data/tariff";
   async function submitLookup(opts: { address: string; bill: number; presetGeo?: LatLon }) {
     if (submitBtn.disabled) return;
     invalidateLookup();
-    if (acTimer) clearTimeout(acTimer);
-    acLastQuery = "";
-    acSuggestions = [];
-    acActiveIdx = -1;
-    renderSuggestions();
+    closeSuggestions();
     const version = lookupVersion;
     submitBtn.disabled = true;
     submitBtn.textContent = "Checking your roof…";

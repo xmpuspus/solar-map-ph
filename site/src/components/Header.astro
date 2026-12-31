@@ -19,7 +19,7 @@ const isActive = (href: string) =>
   pathname === href || (href !== "/" && pathname.startsWith(href));
 ---
 <header class="border-b border-ink-300/30 bg-paper sticky top-0 z-40 backdrop-blur supports-[backdrop-filter]:bg-paper/85">
-  <div class="max-w-6xl mx-auto px-4 sm:px-6 py-3 flex items-center gap-x-4 justify-between min-h-[56px]">
+  <div class="max-w-6xl mx-auto px-4 sm:px-6 py-1.5 flex items-center gap-x-4 justify-between min-h-[56px]">
     <a href="/" class="font-semibold tracking-tight no-underline text-ink-900 shrink-0">
       SolarMap.PH
     </a>
@@ -46,9 +46,9 @@ const isActive = (href: string) =>
       </button>
     </nav>
 
-    <!-- Mobile menu: CSS-only disclosure, no JS -->
-    <details class="lg:hidden relative group">
-      <summary class="list-none cursor-pointer min-h-[44px] min-w-[44px] inline-flex items-center justify-center text-ink-700 [&::-webkit-details-marker]:hidden" aria-label="Open menu">
+    <!-- Native disclosure works even before the script loads. -->
+    <details id="mobile-menu" class="lg:hidden relative group">
+      <summary class="list-none cursor-pointer min-h-[44px] min-w-[44px] inline-flex items-center justify-center text-ink-700 [&::-webkit-details-marker]:hidden" aria-label="Main menu">
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" class="group-open:hidden"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" class="hidden group-open:block"><line x1="6" y1="6" x2="18" y2="18"/><line x1="6" y1="18" x2="18" y2="6"/></svg>
       </summary>
@@ -137,6 +137,19 @@ const isActive = (href: string) =>
     // style time, so it needs a nudge when the mode changes under it.
     document.dispatchEvent(new CustomEvent("solarmap:themechange", { detail: { mode } }));
   }
+
+  const menu = document.querySelector<HTMLDetailsElement>("#mobile-menu")!;
+  const closeOutside = (e: Event) => {
+    if (menu.open && !menu.contains(e.target as Node)) menu.open = false;
+  };
+  document.addEventListener("focusin", closeOutside);
+  document.addEventListener("click", closeOutside);
+  menu.addEventListener("keydown", e => {
+    if (e.key === "Escape" && menu.open) {
+      menu.open = false;
+      menu.querySelector("summary")!.focus();
+    }
+  });
 
   apply(read());
 

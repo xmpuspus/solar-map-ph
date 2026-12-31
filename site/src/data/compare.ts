@@ -16,6 +16,23 @@ const optional = (id: string) => input(id).value === "" ? null : value(id);
 const results = el("comparison");
 const buttons = [el("csv"), el("print")] as HTMLButtonElement[];
 let csv = "";
+const advanced = el("advanced") as HTMLDetailsElement;
+advanced.open = matchMedia("(min-width:1024px)").matches;
+let wasOpen = false;
+window.addEventListener("beforeprint", () => { wasOpen = advanced.open; advanced.open = true; });
+window.addEventListener("afterprint", () => { advanced.open = wasOpen; });
+const fields = Array.from(form.querySelectorAll<HTMLInputElement>("input[type=number]"));
+for (const field of fields) {
+  const error = document.createElement("span");
+  error.className = "quote-error";
+  error.id = field.id + "-error";
+  error.hidden = true;
+  const label = field.closest("label")!;
+  field.dataset.name = label.textContent!.trim();
+  // Keep the feedback in the same grid cell as its control.
+  field.after(error);
+  field.setAttribute("aria-describedby", error.id);
+}
 
 function showQuote(result: Result, i: number, peak: number) {
   const row: Record<string,string> = {
@@ -55,12 +72,19 @@ function calculate() {
     : utility.selectedOptions[0].textContent + ". Check this example against your bill.";
   const reference = sun.selectedOptions[0];
   (el("climate-link") as HTMLAnchorElement).href = reference.dataset.url!;
-  const invalid = form.querySelector<HTMLInputElement>("input:invalid");
-  el("problem").textContent = invalid ? "Check " + invalid.labels?.[0]?.textContent?.trim() + ". " + invalid.validationMessage : "";
-  if (invalid) {
-    el("usage-note").textContent = el("problem").textContent;
-    return;
+  el("assumptions").textContent = [reference.textContent, exportsOn ? "Export credits on" : "No export credits", input("performance").value + "% performance"].join(" · ");
+  for (const field of fields) {
+    const error = el(field.id + "-error");
+    const invalid = !field.validity.valid;
+    field.setAttribute("aria-invalid", String(invalid));
+    error.hidden = !invalid;
+    error.textContent = invalid ? field.validationMessage : "";
   }
+  const invalid = fields.find(field => !field.validity.valid);
+  const quote = invalid?.closest("fieldset")?.querySelector("legend")?.textContent;
+  el("problem").textContent = invalid
+    ? "Check " + (quote ? quote + " " : "") + invalid.dataset.name + ". " + invalid.validationMessage : "";
+  if (invalid) return;
 
   const load = {
     bill: value("bill"), usage: optional("kwh"), rate: value("rate"), daytime: value("daytime"),

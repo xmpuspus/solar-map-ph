@@ -22,24 +22,20 @@ const metrics = [
 ---
 <Base title="Compare solar quotes · SolarMap.PH" pathname="/compare" description="Compare two Philippine rooftop solar quotes with local sunlight, daytime electricity use, your bill and optional export credits. Print or download the monthly estimates.">
   <article id="planner" class="max-w-6xl mx-auto px-4 sm:px-6 pt-7 pb-10">
-    <div class="flex flex-wrap justify-between gap-3 items-end mb-6">
+    <div class="heading">
       <div>
         <h1 class="text-3xl sm:text-4xl mb-2">Compare solar quotes</h1>
-        <p class="text-ink-500">Change either example to match a quote. Your inputs stay in this browser.</p>
+        <p class="text-ink-500">Enter two installed prices and your electricity use. Your inputs stay in this browser.</p>
       </div>
-      <div class="actions flex flex-wrap gap-2">
-        <button type="button" id="reset">Reset examples</button>
-        <button type="button" id="csv" disabled>Download CSV</button>
-        <button type="button" id="print" class="btn" disabled>Print brief</button>
-      </div>
+      <a class="jump lg:hidden" href="#estimates">Go to quotes and results ↓</a>
     </div>
     <noscript>Enable JavaScript to calculate the two quotes.</noscript>
     <form id="compare-form" autocomplete="off" class="grid items-start gap-6 lg:grid-cols-[21rem_1fr]">
-      <section class="settings space-y-4">
+      <section class="settings space-y-3" id="electricity">
         <h2>Electricity at home</h2>
         <div class="pair">
-          <label>Monthly bill (₱)<input type="number" id="bill" required min="1" max="1000000" step="any" value="5000" /></label>
-          <label>Monthly kWh<input type="number" id="kwh" min="0" max="100000" step="any" placeholder="Optional" /></label>
+          <label>Monthly bill (₱)<input type="number" inputmode="decimal" id="bill" required min="1" max="1000000" step="any" value="5000" /></label>
+          <label>Monthly kWh<input type="number" inputmode="decimal" id="kwh" min="0" max="100000" step="any" placeholder="Optional" /></label>
         </div>
         <p id="usage-note" class="note"></p>
         <label>Utility rate example
@@ -50,30 +46,35 @@ const metrics = [
         </label>
         <p id="rate-date" class="note"></p>
         <div class="pair">
-          <label>Rate (₱/kWh)<input id="rate" required type="number" min="0.01" max="100" step="any" value={electricityRate.php_per_kwh} /></label>
-          <label>Roof area (m²)<input id="area" type="number" min="0.1" max="1000000" step="any" placeholder="Optional" /></label>
+          <label>Rate (₱/kWh)<input id="rate" required type="number" inputmode="decimal" min="0.01" max="100" step="any" value={electricityRate.php_per_kwh} /></label>
+          <label>Roof area (m²)<input id="area" type="number" inputmode="decimal" min="0.1" max="1000000" step="any" placeholder="Optional" /></label>
         </div>
-        <label for="daytime" class="flex justify-between">Usage during solar hours <output for="daytime" id="day-label">50%</output></label>
+        <label for="daytime" class="flex justify-between">Daytime electricity use <output for="daytime" id="day-label">50%</output></label>
         <input type="range" id="daytime" min="0" max="100" step="5" value="50" aria-describedby="day-note"/>
-        <p id="day-note" class="note">Estimate the share of your household demand that coincides with generation. Try a lower share for days away from home.</p>
-        <label>Sunlight reference
-          <select id="sun">{profiles.map(p => <option value={p.slug} data-daily={JSON.stringify(p.daily)} data-url={p.url}>{p.label}</option>)}</select>
-        </label>
-        <p class="note"><a id="climate-link" href={profiles[0].url}>NASA POWER monthly averages</a> for a regional point. Choose your utility separately.</p>
-        <label class="flex items-center gap-2"><input type="checkbox" id="export" /> Include approved export credits</label>
-        <label id="credit-field" hidden>Export rate (₱/kWh)<input type="number" disabled id="credit" min="0.01" max="100" step="any" required placeholder="From your utility" /></label>
-        <p id="export-note" class="note">Zero export value. Only use a credit rate confirmed by your utility.</p>
-        <label>Performance ratio (%)<input id="performance" type="number" required min="1" max="100" step="any" value={pvYield.performance_percent} /></label>
-        <p class="note">{pvYield.performance_percent}% is an editable example for system losses. Confirm shade, orientation and output with your installer.</p>
-        <a href="#estimates" class="lg:hidden btn">Jump to comparison ↓</a>
+        <p id="day-note" class="note">Choose the share of your electricity use during solar hours.</p>
+        <details id="advanced">
+          <summary>Sunlight, exports and losses<span id="assumptions" class="block note mt-1"></span></summary>
+          <div class="space-y-3">
+            <label>Sunlight reference
+              <select id="sun">{profiles.map(p => <option value={p.slug} data-daily={JSON.stringify(p.daily)} data-url={p.url}>{p.label}</option>)}</select>
+            </label>
+            <p class="note"><a id="climate-link" href={profiles[0].url}>NASA POWER monthly averages</a> for a regional point. Choose your utility separately.</p>
+            <label class="flex items-center gap-2"><input type="checkbox" id="export" /> Include approved export credits</label>
+            <label id="credit-field" hidden>Export rate (₱/kWh)<input type="number" inputmode="decimal" disabled id="credit" min="0.01" max="100" step="any" required placeholder="From your utility" /></label>
+            <p id="export-note" class="note">Zero export value. Only use a credit rate confirmed by your utility.</p>
+            <label>Performance ratio (%)<input id="performance" type="number" inputmode="decimal" required min="1" max="100" step="any" value={pvYield.performance_percent} /></label>
+            <p class="note">{pvYield.performance_percent}% is an editable example for system losses. Confirm shade, orientation and output with your installer.</p>
+          </div>
+        </details>
       </section>
-      <section class="min-w-0" id="estimates">
+      <section class="min-w-0" id="estimates" tabindex="-1">
+        <h2 class="mb-3 lg:hidden">Your quotes</h2>
         <div class="pair">
           {quotes.map((letter, i) => (
             <fieldset>
               <legend>Quote {letter}</legend>
-              <label>Size (kWp)<input id={"size" + letter} type="number" required min="0.1" max="100" step="any" value={i ? 5 : 3} /></label>
-              <label>All-in price (₱)<input id={"price" + letter} type="number" required min="1" max="100000000" step="any" value={(i ? 5 : 3) * installCost.php_per_kwp} /></label>
+              <label>Size (kWp)<input id={"size" + letter} type="number" inputmode="decimal" required min="0.1" max="100" step="any" value={i ? 5 : 3} /></label>
+              <label>All-in price (₱)<input id={"price" + letter} type="number" inputmode="decimal" required min="1" max="100000000" step="any" value={(i ? 5 : 3) * installCost.php_per_kwp} /></label>
             </fieldset>
           ))}
         </div>
@@ -112,6 +113,14 @@ const metrics = [
         </div>
       </section>
     </form>
+    <div class="tools">
+      <div class="actions flex flex-wrap gap-2">
+        <button type="button" id="reset">Reset examples</button>
+        <button type="button" id="csv" disabled>Download CSV</button>
+        <button type="button" id="print" class="btn" disabled>Print brief</button>
+      </div>
+      <a href="#electricity" class="jump lg:hidden">Edit electricity use ↑</a>
+    </div>
     <div class="grid md:grid-cols-2 gap-6 mt-8 pt-6 border-t border-ink-300/40 text-sm leading-relaxed">
       <section>
         <h2 class="mb-2">Before you sign</h2>
@@ -136,7 +145,28 @@ const metrics = [
 </script>
 
 <style>
-  #planner { --line: rgb(var(--ink-300) / .45); }
+  #planner { --line: rgb(var(--ink-300) / .45); display:grid; grid-template-columns:minmax(0,1fr) }
+  .heading { margin-bottom:1.2rem }
+  #assumptions { font-weight:400 }
+  #advanced[open] #assumptions { display:none }
+  #advanced summary { padding-block:.65rem }
+  #advanced { border-top:1px solid var(--line) }
+  .tools { margin-top:.9rem }
+  label:has(#export) { min-height:44px }
+  input[aria-invalid=true] { border:2px solid rgb(var(--accent-coral-dark)) }
+  :global(.quote-error:not([hidden])) { display:block; font-size:.825rem; margin-top:.4rem; color:rgb(var(--accent-coral-dark)) }
+  @media screen and (min-width:1024px) {
+    #planner { grid-template-columns:minmax(0,1fr) auto; column-gap:1rem }
+    #planner > :not(.heading,.tools) { grid-column:1/-1 }
+    .tools { grid-column:2; grid-row:1; align-self:center; margin:0 0 1rem }
+  }
+  @media screen and (max-width:1023px) {
+    .jump { display:inline-flex; align-items:center; min-height:44px; font-size:.9rem }
+    .heading { margin-bottom:.4rem }
+    .settings { padding:.9rem }
+    .actions { gap:.4rem }
+    .actions button { flex:1; padding:.45rem; line-height:1.25 }
+  }
   h2,legend { font-size:1.14rem; font-weight:600; letter-spacing:-.025em }
   .settings { border:1px solid var(--line); background:rgb(var(--surface)); padding:1.2rem; border-radius:.7rem }
   .note { font-size:.8rem; line-height:1.48; color:rgb(var(--ink-500)) }
@@ -144,12 +174,13 @@ const metrics = [
   fieldset { padding:.65rem 1rem 1rem; background:rgb(var(--surface)); border:1px solid var(--line); border-radius:.6rem; min-width:0 }
   legend { padding:0 .35rem; color:rgb(var(--accent-steel)) }
   fieldset + fieldset legend { color:rgb(var(--accent-coral-dark)) }
-  label { display:block; font-size:.84rem; font-weight:500; color:rgb(var(--ink-700)) }
+  label { min-width:0; display:block; font-size:.84rem; font-weight:500; color:rgb(var(--ink-700)) }
   label.flex { display:flex }
   label[hidden] { display:none }
   fieldset label + label { margin-top:.6rem }
-  input,select { width:100%; min-width:0; font:inherit; margin-top:.3rem; font-variant-numeric:tabular-nums; padding:.55rem; border:1px solid rgb(var(--ink-300)); border-radius:.3rem; height:2.7rem }
-  input[type=number] { font-family:"JetBrains Mono Variable",monospace; font-size:.96rem; font-weight:400 }
+  input,select { width:100%; min-width:0; font:inherit; margin-top:.3rem; font-variant-numeric:tabular-nums; padding:.55rem; border:1px solid rgb(var(--ink-300)); border-radius:.3rem; height:2.75rem }
+  input[type=number] { font-family:"JetBrains Mono Variable",monospace; font-size:1rem; font-weight:400 }
+  select { font-size:1rem }
   input[type=checkbox] { width:1.1rem; height:1.1rem; margin:0 }
   input[type=range] { padding:0; display:block; border:0; height:1.3rem; margin:.45rem 0 }
   input { accent-color:rgb(var(--accent-steel)) }
@@ -184,8 +215,8 @@ const metrics = [
     .chart { font-size:.6rem; gap:1% }
   }
   @media print {
-    :global(header),:global(footer),.actions,summary,.settings a.btn { display:none !important }
-    #planner { padding:0; font-size:10pt; color-scheme:light; color:#10151c; --ink-900:11 18 32; --ink-700:34 50 74; --ink-500:68 81 112; --surface:255 255 255; --accent-steel:58 110 165; --accent-coral-dark:168 67 30 }
+    :global(header),:global(footer),.tools,.jump,summary,.settings a.btn { display:none !important }
+    #planner { display:block; padding:0; font-size:10pt; color-scheme:light; color:#10151c; --ink-900:11 18 32; --ink-700:34 50 74; --ink-500:68 81 112; --surface:255 255 255; --accent-steel:58 110 165; --accent-coral-dark:168 67 30 }
     :global(body) { background:white !important }
     #daytime,#utility { display:none }
     input[type=checkbox] { appearance:auto; }

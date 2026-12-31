@@ -22,7 +22,7 @@ Try [the quote comparison](https://solarmap.ph/compare) with 100 kWh per month, 
 - Change daytime demand and performance to see how much the result depends on them. Enter an export rate only if your utility confirms it applies. The planner counts credits up to the remaining monthly bill and excludes any carryover.
 - Print the installer brief or download both monthly series as CSV. Check shading, hourly demand, actual charges, permitting and roof condition before signing. Simple payback excludes financing, equipment replacement, ageing and upkeep.
 
-The [roof lookup](https://solarmap.ph/) estimates space from OpenStreetMap footprints. The [city calculator](https://solarmap.ph/me) takes an area you enter. Both assume 80% usable area and 0.15 kWp per usable m². Their annual scenarios vary the share of generation used on site. The quote planner instead varies the share of demand during solar hours each month. Read the [calculation](https://solarmap.ph/methodology#planner) and [product comparison and data checks](docs/research/solar-planning-2026-12.md).
+The [roof lookup](https://solarmap.ph/) estimates space from OpenStreetMap footprints. The [city calculator](https://solarmap.ph/me) takes an area you enter. Both assume 80% usable area and 0.15 kWp per usable m². Their annual scenarios vary the share of generation used on site. The quote planner instead varies the share of demand during solar hours each month. Read the [calculation](https://solarmap.ph/methodology#planner) and [product comparison, usability checks and data sources](docs/research/solar-planning-2026-12.md).
 
 ## What the satellite survey covers
 

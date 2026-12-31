@@ -9,6 +9,11 @@ import BilledEnergy from "./BilledEnergy.astro";
 import { clientTariff } from "../data/tariff";
 ---
 <script is:inline type="application/json" id="me-tariff-data" set:html={JSON.stringify(clientTariff)}></script>
+<style>
+  #me-results :global(summary.flex) { gap:.6rem }
+  #me-results :global(summary.flex)::after { content:"+"; font-size:1.2rem }
+  #me-results :global(details[open] > summary.flex)::after { content:"−" }
+</style>
 <template id="me-detection-context">
   <p class="mb-3">
     SolarMap.PH satellite detection layer{detectionGeneratedDate && ` generated ${detectionGeneratedDate} (UTC)`}.
@@ -23,7 +28,7 @@ import { clientTariff } from "../data/tariff";
       name="address"
       type="text"
       required
-      placeholder="Start typing: Quezon City, Makati, Antipolo, Bacoor, Calamba..."
+      placeholder="Try Quezon City or Makati" aria-describedby="me-status"
       class="w-full border border-ink-300 rounded-md px-3 py-2 text-sm bg-surface"
       autocomplete="off"
       list="franchise-cities"
@@ -39,7 +44,7 @@ import { clientTariff } from "../data/tariff";
         id="me-roof"
         name="roof"
         required
-        type="number"
+        type="number" inputmode="decimal"
         min="20"
         max="500"
         value="80"
@@ -53,7 +58,7 @@ import { clientTariff } from "../data/tariff";
         id="me-bill"
         name="bill"
         required
-        type="number"
+        type="number" inputmode="decimal"
         min="500"
         max="100000"
         value="8000"
@@ -64,7 +69,7 @@ import { clientTariff } from "../data/tariff";
     <BilledEnergy id="me-kwh" />
   </div>
 
-  <div class="flex items-center justify-between">
+  <div class="flex flex-wrap gap-3 items-center">
     <button type="submit" class="btn">Estimate &rarr;</button>
     <span id="me-status" role="status" class="text-xs text-ink-500"></span>
   </div>
@@ -209,7 +214,7 @@ import { clientTariff } from "../data/tariff";
     root.classList.remove("hidden");
     root.innerHTML = `
       <div class="border border-ink-300/40 bg-surface p-6 md:p-8">
-        <p class="text-xs uppercase tracking-wider text-ink-500 mb-2">${cityName ?? "your roof"} &middot; ${kwp.toFixed(1)} kWp roof-area scenario</p>
+        <h2 tabindex="-1" class="text-lg mb-2">${cityName ?? "Your roof"} &middot; ${kwp.toFixed(1)} kWp roof-area scenario</h2>
         <p>${noExportSummary(annualKwh ?? 0, MERALCO_RATE_PHP_PER_KWH, monthlyBillPhp, billedEnergy.value)}</p>
         ${energySummary(annualKwh ?? 0, billedEnergy.value)}
         <a class="btn my-3 no-underline" href="/compare#bill=${monthlyBillPhp}&amp;area=${opts.area}${billedEnergy.value ? "&amp;kwh=" + billedEnergy.valueAsNumber : ""}">Compare system sizes and quotes →</a>
@@ -311,6 +316,7 @@ import { clientTariff } from "../data/tariff";
     if (version !== selectionVersion) return;
     if (typeof geo === "string") {
       status.textContent = geo;
+      document.getElementById("me-address")!.focus();
       return;
     }
     const kwp = roofLimit(roof);
@@ -344,6 +350,9 @@ import { clientTariff } from "../data/tariff";
       monthlyBillPhp: bill,
     });
     status.textContent = "";
+    const heading = document.querySelector<HTMLElement>("#me-results h2")!;
+    heading.focus({preventScroll:true});
+    heading.scrollIntoView({block:"start"});
   }
 
   document.getElementById("me-form")!.addEventListener("input", clearSelection);

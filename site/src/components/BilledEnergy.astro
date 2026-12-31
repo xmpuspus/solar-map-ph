@@ -3,8 +3,8 @@ interface Props { id: string }
 const { id } = Astro.props;
 ---
 <div class="grid gap-1.5">
-  <label class="text-sm text-ink-700" for={id} aria-label="Average monthly billed energy (kWh, optional)">Monthly kWh (optional)</label>
-  <input id={id} type="number" min="0" max="100000" step="any" aria-describedby={id + "-hint"}
+  <label class="text-sm text-ink-700" for={id}>Monthly kWh (optional)<span class="sr-only">, average monthly billed energy</span></label>
+  <input id={id} type="number" inputmode="decimal" min="0" max="100000" step="any" aria-describedby={id + "-hint"}
     class="w-full border border-ink-300 rounded-md px-3 py-2 text-sm bg-surface font-mono tabular-nums" />
   <p id={id + "-hint"} class="text-xs text-ink-500">Use the kWh on your bills. This limits both the energy and peso estimates.</p>
 </div>

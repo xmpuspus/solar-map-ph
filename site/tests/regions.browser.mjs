@@ -64,6 +64,8 @@ test("regional evidence and CSV agree with every published layer before JavaScri
     const data = source(slug);
     const row = page.locator(`[data-comparison-region=${slug}]`);
     const counts = ["high", "candidate", "low_confidence"].map(tier => tileCount(data, tier));
+    const action = await row.getByRole("link", { name: /GeoJSON/ }).boundingBox();
+    assert.ok(action && action.height >= 44 && action.x + action.width <= page.viewportSize().width);
     const result = await row.locator("td").allTextContents();
     assert.deepEqual(result.slice(1, 5), [data._meta.total_tiles_scanned, ...counts].map(n => n.toLocaleString("en-PH")));
     const calibration = slug === "ncr" ? "ncr_holdout" : data._meta.calibrated ? "regional_holdout" : "no_local_calibration";
@@ -85,6 +87,13 @@ test("map deep links and area selector move the map and preserve Greater Metro M
   assert.equal(await page.locator("#strip-total").textContent(), "681");
   assert.equal(await page.locator("#strip-cities").textContent(), "41");
   assert.match(await page.locator("#strip-city-scope").textContent(), /61 in the Greater Metro Manila survey/);
+  const city = page.locator('#top-cities-list [data-city]').first();
+  await city.focus();
+  await page.keyboard.press('Enter');
+  assert.equal(await page.locator('#city-back:focus').count(), 1);
+  await page.keyboard.press('Enter');
+  assert.equal(await page.locator('#top-cities-list [data-city]:focus').count(), 1);
+  assert.ok(!new URL(page.url()).searchParams.has('city'));
   await select.selectOption("davao");
   await page.waitForFunction(() => Math.abs(window.__solarMapPHMap.getCenter().lat - 7.1) < 0.1);
   assert.equal(new URL(page.url()).searchParams.get("region"), "davao");

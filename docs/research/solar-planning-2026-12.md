@@ -20,6 +20,20 @@ A missing neighborhood cell once produced an adoption prediction. The address to
 
 The map counted seven regional names alongside Greater Metro Manila municipalities. It now separates those quantities. Compare the published release with [the CSV](https://solarmap.ph/data/regional-survey.csv). The survey does not measure changes in adoption between quarters. A different classifier, scan area, image date or missed tile can change a count.
 
+## Phone and keyboard checks
+
+Use the [WCAG 2.2 criteria](https://www.w3.org/TR/WCAG22/) for keyboard access, contrast, reflow, focus and errors. We aim for 44 × 44 CSS pixels on primary controls. The [AA target size criterion](https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html) uses 24 × 24 with exceptions. A link inside running text and a standalone map button serve different purposes.
+
+| Observed problem | How to check the change |
+|---|---|
+| An address suggestion could stay selected offscreen. Escape left the field marked as expanded. | Follow the [WAI combobox pattern](https://www.w3.org/WAI/ARIA/apg/patterns/combobox/). Arrow through the list, check the highlight and active option, then try Enter, Escape and Tab. |
+| An invalid quote could hide the result while the error was a screen away. | Following the [GOV.UK Design System](https://design-system.service.gov.uk/components/error-message/), keep the answers and link an error to each invalid field. Clear the export rate and enter a negative size, then correct each. |
+| A 375 px screen showed the area name but hid the counts and downloads. | Each area should show all four counts and both links without sideways scrolling. Follow a map link, then check the legend, attribution, city selection and Back. |
+| Long paths and citations widened the page. Diagrams shrank until labels were unreadable. | Read the Q2 article and method on a phone. Check that wide diagrams and the city table scroll inside labelled regions. |
+| A keyboard user had to pass through every desktop navigation link. | Press Tab on page load, use the skip link and verify focus moves to the main content. At phone width open the menu and press Escape. |
+
+Run the browser tests below and inspect full pages at 375 × 812 and 1920 × 1080 in both light and dark mode. Include the print preview, the two quote states and a failed map layer. Browser checks do not cover all assistive technologies or replace sessions with Filipino households.
+
 ## A check you can repeat
 
 In [Compare quotes](https://solarmap.ph/compare), enter ₱6,000/month, 100 kWh/month, ₱12/kWh, 50% daytime use, Greater Metro Manila and zero export credit. Keep the example 3 and 5 kWp systems. Each generates at least 50 kWh in every modeled month. Each can replace at most 50 × ₱12 × 12, or **₱7,200 per year**. More panels add surplus. Try a separate export rate if you have an approved arrangement.

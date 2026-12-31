@@ -264,6 +264,41 @@ for (const failure of [false, true]) {
   });
 }
 
+test('mobile navigation dismisses without hiding focus and the skip link bypasses it', async t => {
+  const { page } = await calculator(t, 'roof');
+  await page.setViewportSize({width: 320, height: 480});
+  await page.keyboard.press('Tab');
+  assert.equal(await page.locator(':focus').innerText(), 'Skip to main content');
+  await page.keyboard.press('Enter');
+  assert.equal(await page.locator('main:focus').count(), 1);
+  const menu = page.locator('#mobile-menu');
+  await menu.locator('summary').click();
+  await page.keyboard.press('Tab');
+  assert.ok(await menu.locator('a:focus').count());
+  await page.keyboard.press('Escape');
+  assert.equal(await menu.locator('summary:focus').count(), 1);
+  assert.equal(await menu.locator('nav').isVisible(), false);
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+});
+
+test('address suggestions expose active selection and clear it on dismissal', async t => {
+  const { page } = await calculator(t, 'roof');
+  const input = page.locator('#roof-address');
+  for (const key of ['Escape', 'Tab', 'Enter']) {
+    await input.fill(query);
+    const option = page.locator('#roof-address-suggest [role=option]').first();
+    await option.waitFor();
+    await input.press('ArrowDown');
+    assert.equal(await input.getAttribute('aria-activedescendant'), await option.getAttribute('id'));
+    assert.equal(await option.getAttribute('aria-selected'), 'true');
+    await input.press(key);
+    assert.equal(await input.getAttribute('aria-expanded'), 'false');
+    assert.equal(await input.getAttribute('aria-activedescendant'), null);
+    assert.equal(await option.count(), 0);
+    await input.fill('');
+  }
+});
+
 test('geolocation validates the bill before requesting coordinates', async t => {
   const { page } = await calculator(t, 'roof');
   await page.evaluate(() => {
@@ -288,6 +323,13 @@ test('roof edit and explicit search supersede pending location callbacks', async
   await page.waitForFunction(() => !!window.resumeRoof);
   await page.click('#roof-geo');
   await page.evaluate(() => window.resumeRoof());
+  // Starting geolocation dismisses the address popup. Its delayed response
+  // cannot reopen the popup while the user is waiting for location access.
+  assert.equal(await page.getAttribute('#roof-address', 'aria-expanded'), 'false');
+  assert.equal(await page.locator('#roof-address-suggest [role=option]').count(), 0);
+  assert.match(await status.textContent(), /Getting your location/);
+  await page.fill('#roof-address', '');
+  await page.fill('#roof-address', query);
   await page.locator('#roof-address-suggest [role=option]').first().waitFor();
   await page.press('#roof-address', 'ArrowDown');
   await page.press('#roof-address', 'Enter');

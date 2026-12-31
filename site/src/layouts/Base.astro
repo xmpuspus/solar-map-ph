@@ -113,8 +113,9 @@ const ogImage = image.startsWith("http") ? image : `${SITE_URL}${image}`;
     />
   </head>
   <body class="min-h-screen flex flex-col">
+    <a href="#main" class="skip-link">Skip to main content</a>
     <Header pathname={pathname} />
-    <main class="flex-1">
+    <main id="main" tabindex="-1" class="flex-1">
       <slot />
     </main>
     <Footer />

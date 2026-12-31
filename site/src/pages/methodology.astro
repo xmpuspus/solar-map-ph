@@ -18,7 +18,8 @@ import Base from "../layouts/Base.astro";
     <p class="text-base text-ink-700 mb-8 leading-relaxed">The Earth Engine pipeline in <code>pipeline/pipeline.py</code> produces this city-level indicator separately from the detection survey.</p>
 
     <figure class="my-8 not-prose">
-      <div class="bg-paper-alt border border-ink-300/40 p-4 overflow-x-auto">
+      <p class="text-xs text-ink-500 mb-2">Scroll sideways to read the full diagram.</p>
+      <div class="bg-paper-alt border border-ink-300/40 p-4 overflow-x-auto" role="region" aria-label="City solar indicator calculation" tabindex="0">
         <pre class="mermaid text-ink-900">
 flowchart LR
   S2NIR["Sentinel-2 B8<br/>NIR delta"]
@@ -136,10 +137,10 @@ flowchart LR
     <p class="text-base text-ink-700 leading-relaxed mb-3">
       Both numbers are low. Even at the most generous interpretation, fewer than 1 in 5 hot-spots show visible solar panels in the reviewable hi-res imagery.
     </p>
-    <h3 class="text-lg mt-6 mb-2">What that actually means</h3>
+    <h3 class="text-lg mt-6 mb-2">Most of the reviewed hot spots lacked visible panels</h3>
     <ul class="list-disc pl-5 text-base text-ink-700 leading-relaxed space-y-2 mb-4">
       <li>The pin layer surfaces <strong>statistically anomalous rooftop change</strong>, not <strong>confirmed solar arrays</strong>. Most pixel-level darkening is reroofing, asphalt resurfacing, paint changes, or atmospheric leftovers from cloud-mask, not solar panels.</li>
-      <li>This is a <strong>lower bound</strong>. Esri PH imagery is typically 1-3 years stale. Solar installs from 2024-2026 may exist on the ground but not yet in our reference imagery, so they get marked "not_solar" in the validation. Real precision is higher than 3.6% but we cannot prove how much higher without fresher imagery.</li>
+      <li>This is a <strong>lower bound</strong>. Esri PH imagery is typically 1-3 years stale. Solar installs from 2024-2026 may exist on the ground but not yet in our reference imagery, so they get marked "not_solar" in the validation. Newer imagery is needed to check whether the 3.6% estimate changes.</li>
       <li>The hot-spot extraction currently uses NIR-only local-anomaly detection. The map-level diff visualization uses the tighter NIR-and-SWIR fingerprint. A v1.1 hot-spot extraction tightened to multi-channel would likely raise precision substantially. Pencilled in.</li>
       <li>The <strong>city-aggregate composite score</strong> remains usable: individual false positives wash out across hundreds of pixels, and the overall darkening pattern still tracks rooftop turnover (which correlates with solar adoption when zoomed out).</li>
     </ul>
@@ -178,7 +179,8 @@ flowchart LR
     </p>
 
     <figure class="my-6 not-prose">
-      <div class="bg-paper-alt border border-ink-300/40 p-4 overflow-x-auto">
+      <p class="text-xs text-ink-500 mb-2">Scroll sideways to read the full diagram.</p>
+      <div class="bg-paper-alt border border-ink-300/40 p-4 overflow-x-auto" role="region" aria-label="Classifier training and inference" tabindex="0">
         <pre class="mermaid text-ink-900">
 flowchart TB
   subgraph TRAIN[Training]
@@ -331,7 +333,8 @@ flowchart TB
     </p>
 
     <figure class="my-6 not-prose">
-      <div class="bg-paper-alt border border-ink-300/40 p-4 overflow-x-auto">
+      <p class="text-xs text-ink-500 mb-2">Scroll sideways to read the full diagram.</p>
+      <div class="bg-paper-alt border border-ink-300/40 p-4 overflow-x-auto" role="region" aria-label="Panel outlines and building matching" tabindex="0">
         <pre class="mermaid text-ink-900">
 flowchart TB
   TILE["High-confidence tile<br/>from classifier scan"]
@@ -466,6 +469,15 @@ flowchart TB
         el.innerHTML = src;
       }
       await mermaid.run({ nodes: Array.from(sources.keys()) as HTMLElement[] });
+      for (const svg of document.querySelectorAll<SVGSVGElement>(".mermaid svg")) {
+        svg.style.maxWidth = "none";
+        svg.style.width = svg.viewBox.baseVal.width + "px";
+        svg.style.height = "auto";
+        const pane = svg.closest("[role=region]")!;
+        const cue = pane.previousElementSibling as HTMLElement;
+        cue.hidden = pane.scrollWidth <= pane.clientWidth;
+        svg.setAttribute("aria-label", pane.getAttribute("aria-label")!);
+      }
     }
 
     render();

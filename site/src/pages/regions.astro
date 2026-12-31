@@ -35,9 +35,8 @@ const count = (value: number | undefined) => value?.toLocaleString("en-PH") ?? "
       <h2 id="regional-comparison" class="text-xl text-ink-900">Published tile counts</h2>
       <a href="/data/regional-survey.csv" download class="btn no-underline min-h-[44px]">Download summary CSV</a>
     </div>
-    <p class="text-xs text-ink-500 mb-2 md:hidden">Scroll the table to see all counts and links.</p>
     <div class="overflow-x-auto border border-ink-300/40" tabindex="0" role="region" aria-labelledby="regional-comparison">
-      <table class="w-full text-sm text-left">
+      <table class="w-full text-sm text-left" id="area-table" role="table">
         <thead class="bg-paper-alt text-ink-700">
           <tr>
             <th scope="col" class="px-3 py-2">Survey area</th>
@@ -58,10 +57,10 @@ const count = (value: number | undefined) => value?.toLocaleString("en-PH") ?? "
                   <><span>{calibrationLabels[evidence.calibration]}</span><time class="block text-xs text-ink-500" datetime={evidence.generatedUtc}>{evidence.generatedUtc.slice(0, 10)}</time></>
                 ) : "Unavailable"}
               </td>
-              <td class="px-3 py-3 text-right tabular-nums">{count(evidence?.tilesScanned)}</td>
-              <td class="px-3 py-3 text-right tabular-nums">{count(evidence?.high)}</td>
-              <td class="px-3 py-3 text-right tabular-nums">{count(evidence?.candidate)}</td>
-              <td class="px-3 py-3 text-right tabular-nums">{count(evidence?.excluded)}</td>
+              <td data-label="Scanned" class="px-3 py-3 text-right tabular-nums">{count(evidence?.tilesScanned)}</td>
+              <td data-label="High tier" class="px-3 py-3 text-right tabular-nums">{count(evidence?.high)}</td>
+              <td data-label="Candidate" class="px-3 py-3 text-right tabular-nums">{count(evidence?.candidate)}</td>
+              <td data-label="Below tier" class="px-3 py-3 text-right tabular-nums">{count(evidence?.excluded)}</td>
               <td class="px-3 py-3 whitespace-nowrap">
                 {evidence ? (
                   <div class="flex gap-3 text-accent-steel">
@@ -126,12 +125,10 @@ const count = (value: number | undefined) => value?.toLocaleString("en-PH") ?? "
     </div>
 
     <section class="mt-10 max-w-prose mx-auto text-sm text-ink-700 leading-relaxed">
-      <h2 class="text-lg text-ink-900 mb-2">Honesty about the cross-domain regions (v1.2)</h2>
-      <p class="mb-2">NCR is the calibrated reference (holdout precision 95.9%, F1 0.87). A v1.2 domain-shift measurement found that pure geographic shift between NCR and the seven regions is small (within NCR's own training-vs-scan envelope); the real problem was a calibration gap. The curated training set is ~0.88-separable from the natural scan distribution even within NCR, so the v1.1 implied cross-region precision was an overestimate everywhere.</p>
-      <p class="mb-2">v1.2 retrained region-stratified (<code class="bg-ink-300/15 px-1">clf_v5</code>) and fit a per-domain calibration on a scan-realistic holdout. Cebu, Iloilo and Calabarzon have enough labels for a conservative per-domain precision (small holdouts, treat as lower bounds). Davao, CDO, Legazpi and Bacolod do not and remain an honest <em>candidate inventory</em>, with no precision claim rather than a fabricated one.</p>
-      <p class="mb-2">A visual audit of the top cross-domain detections (32 tiles across all regions, see <code class="bg-ink-300/15 px-1">docs/screenshots/qa-2026-05/region-spot-check/</code>) confirmed 28/32 rooftop solar, 3 ground-mount solar farms, 1 blue-roof false positive. These are the same failure modes as NCR's audit, now added to the v1.2 training set as hard negatives.</p>
-      <p class="mb-2">v1.2 also adds a per-detection SAM kWp estimate as a coarse scalar (each mask verified by a CLIP + classifier check before its area counts; Legazpi's lone false-positive correctly estimates 0 kWp). Detections remain at tile granularity (240 m), so no per-building polygons for these regions, so there is no individual-building exposure.</p>
-      <p>Same residential-suppression policy applies in every region: tile-granularity detections do not reveal individual buildings, per <a href="/privacy" class="no-underline text-accent-steel">RA 10173</a>.</p>
+      <h2 class="text-lg text-ink-900 mb-2">Four survey areas have local holdouts</h2>
+      <p class="mb-2">On the Greater Metro Manila holdout, precision was 95.9% and F1 was 0.87. Cebu, Iloilo and Calabarzon each have a smaller local holdout. In Davao, Cagayan de Oro, Legazpi and Bacolod, even a high score needs visual review.</p>
+      <p class="mb-2">Reviewers checked 32 selected regional tiles and found 28 rooftop arrays, three ground-mounted projects and one blue roof. This selection cannot measure accuracy across the survey.</p>
+      <p>Outside Greater Metro Manila, public layers contain tile points. Read about <a href="/methodology">model validation</a> and <a href="/privacy">residential privacy</a>.</p>
     </section>
   </section>
 
@@ -175,4 +172,20 @@ const count = (value: number | undefined) => value?.toLocaleString("en-PH") ?? "
       else if (available < fields.length) status.textContent = "Some counts are missing or invalid.";
     });
   </script>
+  <style>
+    #area-table a, article a { display:inline-flex; min-width:44px; min-height:44px; align-items:center }
+    #area-table td:last-child { padding-block:.25rem }
+    @media(max-width:767px) {
+      #area-table, #area-table tbody { display:block }
+      #area-table thead { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%) }
+      #area-table tbody tr { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); padding:.8rem .9rem .3rem; gap:.25rem .75rem }
+      #area-table th, #area-table td { padding:0; text-align:left }
+      #area-table th, #area-table td:nth-child(2), #area-table td:last-child { grid-column:1/-1 }
+      #area-table th { font-size:1rem; font-weight:600 }
+      #area-table time { display:inline; margin-left:.5rem }
+      #area-table td:nth-child(2) { font-size:.8rem; padding-bottom:.4rem }
+      #area-table td[data-label] { font-feature-settings:"tnum"; font-weight:600 }
+      #area-table td[data-label]::before { content:attr(data-label); display:block; color:rgb(var(--ink-500)); font-size:.75rem; font-weight:400 }
+    }
+  </style>
 </Base>

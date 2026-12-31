@@ -105,7 +105,8 @@ const top15 = (cities as CityRow[])
     <p class="text-base text-ink-700 leading-relaxed mb-3">
       High and candidate counts refer to image tiles. The building column counts distinct OpenStreetMap buildings with matched panel shapes. Estimated kWp sums the capacity inferred from the matched panel area.
     </p>
-    <div class="not-prose overflow-x-auto mb-4">
+    <p class="text-sm text-ink-500 sm:hidden mb-2">Scroll sideways for building counts and estimated capacity.</p>
+    <div class="not-prose overflow-x-auto mb-4" tabindex="0" role="region" aria-labelledby="cities">
       <table class="w-full text-sm font-mono tabular-nums">
         <thead class="border-b border-ink-300/40 text-ink-500 text-xs uppercase tracking-wider">
           <tr>
@@ -119,7 +120,7 @@ const top15 = (cities as CityRow[])
         <tbody>
           {top15.map((r, i) => (
             <tr class={`border-b border-ink-300/20 ${i === 0 ? "text-ink-900 font-medium" : "text-ink-700"}`}>
-              <td class="py-1.5 pr-4">{r.city}</td>
+              <th scope="row" class="py-1.5 pr-4 text-left font-normal">{r.city}</th>
               <td class="py-1.5 px-3 text-right">{r.n_high}</td>
               <td class="py-1.5 px-3 text-right">{r.n_candidate}</td>
               <td class="py-1.5 px-3 text-right">{r.n_buildings_solar}</td>

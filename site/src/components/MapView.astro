@@ -49,11 +49,12 @@ import { surveyRegions } from "../data/region-definitions";
 </section>
 
 <div id="map-root" class="grid md:grid-cols-[minmax(0,1fr)_400px] gap-4 px-6 w-full max-w-6xl mx-auto">
-  <div class="relative">
+  <div class="min-w-0">
+    <div class="relative">
     <div id="map" class="w-full h-[70vh] md:h-[640px] rounded-md border border-ink-300/30 bg-ink-300/10"></div>
     <div id="map-loading" class="absolute top-3 left-1/2 -translate-x-1/2 z-20 bg-surface/95 border border-ink-300/40 rounded-full px-3 py-1 text-xs text-ink-700 shadow-sm">Loading detections…</div>
-    <details id="legend" class="absolute bottom-3 left-3 bg-surface/95 border border-ink-300/40 rounded p-3 text-xs shadow-sm max-w-[70vw] md:max-w-none">
-      <summary class="cursor-pointer list-none text-ink-900 font-mono uppercase tracking-wider text-[11px] select-none">map legend</summary>
+    <details id="legend" class="absolute bottom-12 left-3 z-10 bg-surface border border-ink-300/40 rounded px-3 text-xs shadow-sm max-w-[75%] max-h-[75%] overflow-auto">
+      <summary class="cursor-pointer text-ink-900 font-mono uppercase tracking-wider text-xs select-none py-3">map legend</summary>
       <div class="mt-2">
         <div class="text-ink-500 uppercase tracking-wider text-[11px] mb-1.5 font-mono">detection density per city</div>
         <div id="legend-bar" class="w-full max-w-56 h-2 rounded mb-1.5"></div>
@@ -71,7 +72,7 @@ import { surveyRegions } from "../data/region-definitions";
           </div>
         </div>
         <details class="border-t border-ink-300/30 mt-2 pt-2">
-          <summary class="cursor-pointer list-none text-ink-500 uppercase tracking-wider text-[11px] font-mono select-none">other survey areas</summary>
+          <summary class="cursor-pointer py-3 text-ink-500 uppercase tracking-wider text-[11px] font-mono select-none">other survey areas</summary>
           <div class="grid grid-cols-[auto_1fr] items-center gap-x-2 gap-y-1 text-[11px] text-ink-700 mt-1.5">
             <span class="inline-block w-3 h-3 rounded-sm" style="background:#2563eb"></span><span>locally calibrated high tier</span>
             <span class="inline-block w-3 h-3 rounded-sm" style="background:#93c5fd"></span><span>locally calibrated candidate</span>
@@ -82,14 +83,15 @@ import { surveyRegions } from "../data/region-definitions";
         <div id="legend-source" class="text-[11px] text-ink-500 mt-1.5 font-mono">SolarMap.PH · 96% precision on NCR holdout</div>
       </div>
     </details>
-    <div class="absolute bottom-1 right-2 bg-surface/85 px-1.5 py-0.5 text-[9px] text-ink-500 rounded-sm border border-ink-300/30 leading-tight max-w-[18rem] text-right">
+    </div>
+    <div class="px-1 py-2 text-xs text-ink-500 leading-normal">
       Imagery © Esri, Maxar, Earthstar Geographics. Buildings © OpenStreetMap contributors.
     </div>
   </div>
 
   <aside id="side-panel" class="border border-ink-300/40 bg-surface text-sm overflow-hidden">
     <div id="empty-state" class="p-5">
-      <a href="/" class="flex items-center justify-center px-3 py-2.5 mb-4 border border-accent-coral bg-accent-coral text-white text-[11px] font-mono uppercase tracking-wider hover:bg-accent-coral-dark hover:border-accent-coral-dark no-underline">Check your own roof &rarr;</a>
+      <a href="/" class="btn w-full mb-4 justify-center no-underline">Check your own roof &rarr;</a>
 
       <div class="mb-4">
         <label for="city-search" class="text-[10px] uppercase tracking-wider text-ink-500 font-mono mb-1 block">find a Greater Metro Manila city or municipality</label>
@@ -155,7 +157,7 @@ import { surveyRegions } from "../data/region-definitions";
         <a id="city-csv" class="inline-flex items-center justify-center px-3 py-2 border border-ink-300 text-ink-700 text-[11px] font-mono uppercase tracking-wider hover:bg-paper-alt" title="download detections as CSV" download>csv</a>
       </div>
       <div class="px-5 pb-3">
-        <a href="/" class="w-full inline-flex items-center justify-center px-3 py-2 border border-accent-coral text-accent-coral text-[11px] font-mono uppercase tracking-wider hover:bg-accent-coral hover:text-paper no-underline">Check your own roof &rarr;</a>
+        <a href="/" class="w-full inline-flex items-center justify-center px-3 py-2 border border-accent-coral-dark text-accent-coral-dark text-xs min-h-[44px] font-mono uppercase tracking-wider hover:bg-paper-alt no-underline">Check your own roof &rarr;</a>
       </div>
     </div>
 
@@ -182,7 +184,7 @@ import { surveyRegions } from "../data/region-definitions";
         <a id="det-fp" class="inline-flex items-center justify-center px-3 py-2 border border-ink-300 text-ink-500 text-[11px] font-mono uppercase tracking-wider hover:text-ink-900 hover:border-ink-700" target="_blank" rel="noopener" title="report a false positive">report fp</a>
       </div>
       <div class="px-5 pb-3">
-        <a href="/" class="w-full inline-flex items-center justify-center px-3 py-2 border border-accent-coral text-accent-coral text-[11px] font-mono uppercase tracking-wider hover:bg-accent-coral hover:text-paper no-underline">Check your own roof &rarr;</a>
+        <a href="/" class="w-full inline-flex items-center justify-center px-3 py-2 border border-accent-coral-dark text-accent-coral-dark text-xs min-h-[44px] font-mono uppercase tracking-wider hover:bg-paper-alt no-underline">Check your own roof &rarr;</a>
       </div>
     </div>
   </aside>
@@ -303,7 +305,7 @@ import { surveyRegions } from "../data/region-definitions";
       hospital: "hospital roof",
       government: "government building roof",
     };
-    const label = labels[t] || (t ? `${t} roof` : "new building");
+    const label = labels[t] || (t ? `${t} roof` : "roof");
     const article = articleFor(sizeWord);
     const tail = status === "confirmed"
       ? " A solar tag was within 200 m in the OpenStreetMap comparison."
@@ -457,6 +459,7 @@ import { surveyRegions } from "../data/region-definitions";
     // ---- map setup -----------------------------------------------------
 
     const map = new maplibregl.Map({
+      cooperativeGestures: true,
       container: "map",
       style: {
         version: 8,
@@ -846,16 +849,25 @@ import { surveyRegions } from "../data/region-definitions";
     // off-screen. Scroll it into view (no-op on desktop where it's side-by-side).
     const scrollPanelIntoView = () => {
       if (window.matchMedia("(min-width: 768px)").matches) return;
-      document.getElementById("side-panel")?.scrollIntoView({ behavior: "smooth", block: "start" });
+      document.getElementById("side-panel")?.scrollIntoView({ block: "start" });
     };
-    const sideBack = (target: HTMLElement) => {
+    let returnTarget: HTMLElement | null = null;
+    function rememberTrigger() {
+      const trigger = document.activeElement;
+      if (trigger instanceof HTMLElement && trigger.matches("[data-city], #city-search, #map canvas")) returnTarget = trigger;
+      else returnTarget = null;
+    }
+    const sideBack = () => {
       cityDetail.classList.add("hidden");
       detDetail.classList.add("hidden");
       empty.classList.remove("hidden");
-      target.blur();
+      const url = new URL(location.href);
+      url.searchParams.delete("city");
+      history.replaceState({}, "", url);
+      (returnTarget ?? document.getElementById("city-search"))?.focus();
     };
-    document.getElementById("city-back")!.onclick = (e) => sideBack(e.currentTarget as HTMLElement);
-    document.getElementById("det-back")!.onclick = (e) => sideBack(e.currentTarget as HTMLElement);
+    document.getElementById("city-back")!.onclick = sideBack;
+    document.getElementById("det-back")!.onclick = sideBack;
 
     function showCity(rawName: string, fromUrl = false) {
       const name = rawName.replace(/-/g, " ");
@@ -864,6 +876,7 @@ import { surveyRegions } from "../data/region-definitions";
                r.name.toLowerCase().replace(/[^a-z0-9]+/g, "") === name.toLowerCase().replace(/[^a-z0-9]+/g, "")
       );
       if (!row) return;
+      rememberTrigger();
       empty.classList.add("hidden");
       detDetail.classList.add("hidden");
       cityDetail.classList.remove("hidden");
@@ -942,6 +955,7 @@ import { surveyRegions } from "../data/region-definitions";
       csv.download = `solar-map-ph-${row.name.toLowerCase().replace(/\s+/g, "-")}.csv`;
 
       if (!fromUrl) {
+        document.getElementById("city-back")!.focus();
         const url = new URL(location.href);
         url.searchParams.set("region", "ncr");
         url.searchParams.set("city", row.name.toLowerCase().replace(/\s+/g, "-"));
@@ -951,9 +965,11 @@ import { surveyRegions } from "../data/region-definitions";
     }
 
     function showV11Detection(props: any, lat: number, lon: number) {
+      rememberTrigger();
       empty.classList.add("hidden");
       cityDetail.classList.add("hidden");
       detDetail.classList.remove("hidden");
+      document.getElementById("det-back")!.focus({preventScroll:true});
 
       const isCal = !!props._calibrated;
       const score = isCal ? props.score_calibrated : props.score;
@@ -992,9 +1008,11 @@ import { surveyRegions } from "../data/region-definitions";
     }
 
     function showDetection(props: any, lat: number, lon: number) {
+      rememberTrigger();
       empty.classList.add("hidden");
       cityDetail.classList.add("hidden");
       detDetail.classList.remove("hidden");
+      document.getElementById("det-back")!.focus({preventScroll:true});
 
       const isOrphan = !!props._orphan;
       const status = props._status || (isOrphan ? (props.osm_status === "confirmed" ? "confirmed" : "new") : "new");
@@ -1017,7 +1035,7 @@ import { surveyRegions } from "../data/region-definitions";
           "The model identifies panels at this location, but our public-mapping data doesn't include a building outline here for the segmentation step to trace. Likely either an unmapped building or panels on a non-standard structure. Click 'see this rooftop' to inspect the satellite imagery directly.";
       } else {
         const kwp = Number(props.kwp_estimate);
-        const buildingType = (props.building_type || "new").toString();
+        const buildingType = (props.building_type || "unspecified").toString();
         document.getElementById("det-headline")!.textContent = `${fmtKwp(kwp)} on ${articleFor(buildingType)} ${buildingType} roof`;
         document.getElementById("det-desc")!.textContent = buildingDescription(props, status);
       }
@@ -1052,8 +1070,8 @@ import { surveyRegions } from "../data/region-definitions";
     topListEl.innerHTML = topByCount.slice(0, 5).map((r: any) => {
       const slug = r.name.toLowerCase().replace(/\s+/g, "-");
       return `<li class="grid grid-cols-[1fr_auto] items-baseline gap-2">
-        <a href="?city=${encodeURIComponent(slug)}" class="text-ink-900 hover:text-accent-steel no-underline truncate" data-city="${r.name}">${r.name}</a>
-        <span class="font-mono tabular-nums text-ink-500 text-[11px]">${r.n_high} <span class="text-accent-coral-dark">(${r.n_new_high} without nearby OSM tags)</span></span>
+        <a href="?city=${encodeURIComponent(slug)}" class="text-ink-900 hover:text-accent-steel no-underline" data-city="${r.name}">${r.name}</a>
+        <span class="font-mono tabular-nums text-ink-500 text-[11px]">${r.n_high} <span class="text-accent-coral-dark">(${r.n_new_high} untagged)</span></span>
       </li>`;
     }).join("");
     topListEl.querySelectorAll("a[data-city]").forEach((a) => {
@@ -1074,7 +1092,7 @@ import { surveyRegions } from "../data/region-definitions";
           <span class="relative z-10">${r.name}</span>
           <span class="absolute inset-y-0 left-0 bg-accent-steel/15 rounded-sm" style="width: ${pct.toFixed(1)}%"></span>
         </a>
-        <span class="font-mono tabular-nums text-ink-900 text-right">${r.n_high} <span class="text-[10px] text-[#d97757]">(${r.n_new_high} new)</span></span>
+        <span class="font-mono tabular-nums text-ink-900 text-right">${r.n_high} <span class="text-[11px] text-accent-coral-dark">(${r.n_new_high} without tag)</span></span>
       </li>`;
     }).join("");
 
@@ -1098,7 +1116,7 @@ import { surveyRegions } from "../data/region-definitions";
         a.addEventListener("click", (e) => {
           e.preventDefault();
           showCity((a as HTMLElement).dataset.city || "");
-          document.getElementById("map")?.scrollIntoView({ behavior: "smooth" });
+
         });
       });
     });
@@ -1126,7 +1144,7 @@ import { surveyRegions } from "../data/region-definitions";
       if (!row) return;
       showCity(row.name);
       (document.getElementById("city-zoom-btn") as HTMLButtonElement | null)?.click();
-      document.getElementById("map")?.scrollIntoView({ behavior: "smooth" });
+
     };
     if (searchInput) {
       searchInput.addEventListener("keydown", (e) => {
@@ -1177,15 +1195,15 @@ import { surveyRegions } from "../data/region-definitions";
       return `<article class="border border-ink-300/40 bg-surface overflow-hidden flex flex-col">
         <div class="relative aspect-square bg-ink-300/10 overflow-hidden">
           <img src="${url}" alt="rooftop in ${cityName}" class="w-full h-full object-cover" loading="lazy" />
-          <div class="absolute top-2 left-2 bg-[#d97757] text-white px-2 py-0.5 text-[10px] font-mono uppercase tracking-wider">#${i + 1}</div>
+          <div class="absolute top-2 left-2 bg-[#d97757] text-[#10151c] px-2 py-0.5 text-[10px] font-mono uppercase tracking-wider">#${i + 1}</div>
         </div>
         <div class="p-4 flex-1 flex flex-col">
           <p class="text-[10px] uppercase tracking-wider text-ink-500 font-mono">${province || "-"}</p>
           <h3 class="text-lg font-semibold text-ink-900 mt-0.5 mb-1 leading-tight">${cityName}</h3>
           <p class="text-xs text-ink-500 mb-3 leading-relaxed">${buildingDescription(p, installStatus)}</p>
-          <dl class="grid grid-cols-2 gap-y-1 gap-x-3 text-[11px] font-mono tabular-nums mt-auto">
+          <dl class="grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_auto] gap-y-1 gap-x-3 text-xs font-mono tabular-nums mt-auto">
             <dt class="text-ink-500">capacity</dt><dd class="text-right text-ink-900">${kwp}</dd>
-            <dt class="text-ink-500">type</dt><dd class="text-right text-ink-900">${p.building_type || "new"}</dd>
+            <dt class="text-ink-500">type</dt><dd class="text-right text-ink-900">${p.building_type || "Unspecified"}</dd>
           </dl>
           <a href="https://www.openstreetmap.org/way/${p.building_osm_id}" target="_blank" rel="noopener" class="text-[10px] font-mono uppercase tracking-wider text-accent-steel hover:text-ink-900 mt-3 self-start no-underline">view OSM &rarr;</a>
         </div>
@@ -1208,6 +1226,15 @@ import { surveyRegions } from "../data/region-definitions";
 </script>
 
 <style>
+  #top-installs-grid :global(dd) { overflow-wrap:anywhere }
+  @media (max-width:639px) {
+    #top-installs-grid :global(dd) { text-align:left; margin-bottom:.4rem }
+  }
+  #map :global(.maplibregl-ctrl-group button) { width:44px; height:44px }
+  #map :global(.maplibregl-ctrl-group button:focus-visible) { outline:3px solid #185798; outline-offset:-3px }
+  #map :global(.maplibregl-ctrl-attrib a) { overflow-wrap:normal }
+  :global([data-city]), #city-csv, :global(#top-installs-grid a), #side-panel a { display:flex; min-height:44px; align-items:center }
+  #city-search, #map-region { border-color:rgb(var(--ink-300)); max-width:100%; font-size:1rem }
   :global(.maplibregl-popup-content) {
     padding: 0 !important;
     border-radius: 0 !important;

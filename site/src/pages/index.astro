@@ -31,7 +31,7 @@ const tiles = features("rooftop_solar_ncr").map((f:any) => ({
     <section class="intro">
       <h1 class="text-4xl md:text-5xl leading-[1.05] mb-3">How much solar fits your roof?</h1>
       <p class="text-ink-700 leading-relaxed">Find a building outline, check its satellite view and estimate how much electricity you could use at home.</p>
-      <div class="flex flex-wrap gap-x-5 gap-y-2 mt-4 text-sm font-medium">
+      <div class="flex flex-wrap gap-x-5 gap-y-0 mt-2 text-sm font-medium">
         <a href="/compare" class="text-accent-steel">Compare solar quotes →</a>
         <a href="/me" class="text-accent-steel">Estimate without an address →</a>
       </div>
@@ -83,6 +83,7 @@ const tiles = features("rooftop_solar_ncr").map((f:any) => ({
   .launch :global(#roof-form) { align-self:start }
   .launch :global(#roof-submit) { min-height:44px; padding-inline:1.25rem }
   .launch :global(#roof-form input) { min-height:44px; font-size:1rem }
+  .intro a { display:inline-flex; min-height:44px; align-items:center }
   .atlas { display:block; background:#102438; color:#f5f8ff; align-self:start; overflow:hidden; border-radius:1rem }
   .atlas svg { max-height:405px; margin:.8rem auto }
   .atlas p { color:#cadbec }

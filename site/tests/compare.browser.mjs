@@ -35,10 +35,15 @@ test("compare two quotes locally, adjust usage, export and reset", async t => {
   assert.deepEqual(await amount(), ["₱0","₱0"]);
   assert.match(await page.innerText('[data-metric="years"]'), /No offset/);
   await page.fill("#kwh", "100");
+  await page.locator('#advanced summary').click();
   await page.check("#export");
+  assert.equal(await page.getAttribute("#credit","aria-invalid"),"true");
+  assert.equal(await page.getAttribute("#credit","aria-describedby"),"credit-error");
+  assert.ok(await page.isVisible("#credit-error"));
   assert.equal(await page.isHidden("#comparison"), true);
   assert.equal(await page.isDisabled("#csv"), true);
   await page.fill("#credit", "5");
+  assert.equal(await page.isVisible("#credit-error"), false);
   assert.notEqual(...await amount());
   await page.locator("#monthly summary").click();
   assert.equal(await page.locator("#monthsB tbody tr").count(),12);
@@ -63,7 +68,8 @@ test("compare two quotes locally, adjust usage, export and reset", async t => {
   }
   await page.fill("#sizeA", "-2");
   assert.equal(await page.isHidden("#comparison"), true);
-  assert.ok(await page.innerText("#problem"));
+  assert.match(await page.innerText("#problem"), /Quote A Size/);
+  assert.ok(await page.isVisible("#sizeA-error"));
   await page.click("#reset");
   assert.equal(await page.inputValue("#bill"), "5000");
   assert.equal(await page.isVisible("#comparison"), true);
