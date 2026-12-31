@@ -8,6 +8,9 @@ const origin = 'http://localhost';
 const read = file => JSON.parse(readFileSync('dist/data/' + file, 'utf8'));
 const date = read('rooftop_solar_ncr.geojson')._meta.generated_utc.slice(0, 10);
 const tariff = read('tariff.json');
+const daily = read('solar-climate.json').profiles.find(p => p.slug === 'ncr').daily;
+const yieldPerKwp = daily.reduce((total, n, i) =>
+  total + n * [31,28,31,30,31,30,31,31,30,31,30,31][i] * tariff.yield.performance_percent / 100, 0);
 const pesos = n => '₱' + Math.floor(n).toLocaleString('en-PH');
 const names = ['Taguig', 'Pateros', 'San Juan', 'San Mateo', 'Pasig', 'Pasay'];
 const boundaries = {
@@ -37,7 +40,7 @@ before(async () => {
 after(async () => browser?.close());
 
 async function offlinePage(t, id, mode) {
-  const page = await browser.newPage({ offline: true, serviceWorkers: 'block', locale: 'en-US' });
+  const page = await browser.newPage({ offline: true, serviceWorkers: 'block', locale: 'en-US', javaScriptEnabled: mode !== 'no-js' });
   page.setDefaultTimeout(8000);
   const errors = [], providers = new Set();
   page.on('pageerror', error => errors.push(error.message));
@@ -115,11 +118,10 @@ async function calculator(t, id, mode = '') {
     }
     await result.waitFor();
     const text = await result.innerText();
-    assert.match(text, /bundled yield.*latitude/i);
-    assert.ok(text.includes(tariff.yield.kwh_per_kwp_per_year + ' kWh/kWp/yr'));
-    const size = id === 'roof' ? 9.7 : mode === 'failed' ? 3 : 12;
-    // At 14.55° N the fixture's latitude adjustment is +0.15%.
-    const annual = mode === 'failed' ? 3 * 1315 * 1.0015 * tariff.electricity_rate.php_per_kwh : 96000;
+    assert.match(text, /NASA POWER.*Greater Metro Manila/i);
+    assert.ok(text.includes(Math.round(yieldPerKwp) + ' kWh/kWp/yr'));
+    const size = id === 'roof' ? 9.7 : mode === 'failed' ? 2.4 : 9.6;
+    const annual = mode === 'failed' ? 2.4 * yieldPerKwp * tariff.electricity_rate.php_per_kwh : 96000;
     assert.ok(text.includes('scenario: ' + pesos(annual) + '.'), 'annual no-export estimate');
     assert.ok(text.includes(pesos(size * tariff.install_cost.php_per_kwp)), 'installation cost');
     return text;
@@ -134,7 +136,7 @@ test('city comparison separates dated detections, no entry, zero and rejected se
     ['Pateros', /no entry for this city/i],
     ['San Juan', /0 high-confidence detections.*may still be present/i],
   ]) {
-    assert.match(await submit(city), /12\.0 kWp/i);
+    assert.match(await submit(city), /9\.6 kWp/i);
     const card = result.locator('details').filter({ hasText: 'How your city compares' });
     await card.locator('summary').click();
     const text = await card.innerText();
@@ -147,8 +149,8 @@ test('city comparison separates dated detections, no entry, zero and rejected se
 });
 
 for (const [field, value, size, annual] of [
-  ['roof', '40', '6.0', 96000],
-  ['bill', '4000', '12.0', 48000],
+  ['roof', '40', '4.8', 96000],
+  ['bill', '4000', '9.6', 48000],
 ]) {
   for (const pending of [false, true]) {
     test(`editing ${field} invalidates a ${pending ? 'pending' : 'displayed'} city estimate until resubmitted`, async t => {
@@ -202,7 +204,7 @@ for (const mode of ['primary', 'fallback']) {
     const { submit, providers, result } = await calculator(t, 'roof', mode);
     const text = await submit(query);
     assert.match(text, /9\.7 kWp/);
-    assert.match(text, /12,775 kWh\/year/);
+    assert.ok(text.includes(Math.round(9.7 * yieldPerKwp).toLocaleString('en-US') + ' kWh/year'));
     await result.locator('img[alt^="Satellite view"]').evaluate(img => img.decode());
     const expected = new Set(['photon.komoot.io', 'overpass-api.de', 'services.arcgisonline.com']);
     if (mode === 'fallback') expected.add('nominatim.openstreetmap.org');
@@ -262,6 +264,52 @@ for (const failure of [false, true]) {
   });
 }
 
+test('mobile navigation dismisses without hiding focus and the skip link bypasses it', async t => {
+  const { page } = await calculator(t, 'roof');
+  await page.setViewportSize({width: 320, height: 480});
+  await page.keyboard.press('Tab');
+  assert.equal(await page.locator(':focus').innerText(), 'Skip to main content');
+  await page.keyboard.press('Enter');
+  assert.equal(await page.locator('main:focus').count(), 1);
+  const menu = page.locator('#mobile-menu');
+  await menu.locator('summary').click();
+  await page.keyboard.press('Tab');
+  assert.ok(await menu.locator('a:focus').count());
+  await page.keyboard.press('Escape');
+  assert.equal(await menu.locator('summary:focus').count(), 1);
+  assert.equal(await menu.locator('nav').isVisible(), false);
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+});
+
+test('address suggestions expose active selection and clear it on dismissal', async t => {
+  const { page } = await calculator(t, 'roof');
+  const input = page.locator('#roof-address');
+  for (const key of ['Escape', 'Tab', 'Enter']) {
+    await input.fill(query);
+    const option = page.locator('#roof-address-suggest [role=option]').first();
+    await option.waitFor();
+    await input.press('ArrowDown');
+    assert.equal(await input.getAttribute('aria-activedescendant'), await option.getAttribute('id'));
+    assert.equal(await option.getAttribute('aria-selected'), 'true');
+    await input.press(key);
+    assert.equal(await input.getAttribute('aria-expanded'), 'false');
+    assert.equal(await input.getAttribute('aria-activedescendant'), null);
+    assert.equal(await option.count(), 0);
+    await input.fill('');
+  }
+});
+
+test('geolocation validates the bill before requesting coordinates', async t => {
+  const { page } = await calculator(t, 'roof');
+  await page.evaluate(() => {
+    navigator.geolocation.getCurrentPosition = () => { document.body.dataset.requested = "yes"; };
+  });
+  await page.fill('#roof-bill', '');
+  await page.click('#roof-geo');
+  assert.equal(await page.getAttribute("body", "data-requested"), null);
+  assert.equal(await page.locator('#roof-bill').evaluate(el => el.validity.valueMissing), true);
+});
+
 test('roof edit and explicit search supersede pending location callbacks', async t => {
   const { page, result, status, providers } = await calculator(t, 'roof');
   await holdRoofResponse(page, '/api/');
@@ -275,6 +323,13 @@ test('roof edit and explicit search supersede pending location callbacks', async
   await page.waitForFunction(() => !!window.resumeRoof);
   await page.click('#roof-geo');
   await page.evaluate(() => window.resumeRoof());
+  // Starting geolocation dismisses the address popup. Its delayed response
+  // cannot reopen the popup while the user is waiting for location access.
+  assert.equal(await page.getAttribute('#roof-address', 'aria-expanded'), 'false');
+  assert.equal(await page.locator('#roof-address-suggest [role=option]').count(), 0);
+  assert.match(await status.textContent(), /Getting your location/);
+  await page.fill('#roof-address', '');
+  await page.fill('#roof-address', query);
   await page.locator('#roof-address-suggest [role=option]').first().waitFor();
   await page.press('#roof-address', 'ArrowDown');
   await page.press('#roof-address', 'Enter');
@@ -293,12 +348,12 @@ test('roof edit and explicit search supersede pending location callbacks', async
   assert.match(await result.innerText(), /Your location/i);
 });
 
-for (const [id, size] of [['me', 12], ['roof', 9.7]]) {
+for (const [id, size] of [['me', 9.6], ['roof', 9.7]]) {
   test(id + ' compares simultaneous self-use before the annual bill cap', async t => {
     const { page, result, submit } = await calculator(t, id);
     await page.setViewportSize({ width: 375, height: 812 });
     await submit(id === 'roof' ? query : 'Taguig');
-    const annual = size * 1315 * 1.0015 * tariff.electricity_rate.php_per_kwh;
+    const annual = size * yieldPerKwp * tariff.electricity_rate.php_per_kwh;
     for (const bill of [8000, 30000]) {
       if (bill !== 8000) {
         await page.fill('#' + id + '-bill', String(bill));
@@ -320,8 +375,8 @@ for (const [id, size] of [['me', 12], ['roof', 9.7]]) {
   });
 }
 
-for (const [id, size] of [['me', 12], ['roof', 9.7]]) {
-  test(id + ' billed kWh limits annual energy independently of peso scenarios', async t => {
+for (const [id, size] of [['me', 9.6], ['roof', 9.7]]) {
+  test(id + ' billed kWh limits both annual energy and peso scenarios', async t => {
     const { page, submit, result } = await calculator(t, id);
     await page.setViewportSize({ width: 375, height: 812 });
     await submit(id === 'roof' ? query : 'Taguig');
@@ -341,8 +396,9 @@ for (const [id, size] of [['me', 12], ['roof', 9.7]]) {
         continue;
       }
       await result.waitFor();
-      assert.deepEqual(await result.locator('[data-self-use]').allInnerTexts(), pesosBefore);
+      const updated = await result.locator('[data-self-use]').allInnerTexts();
       if (!input) {
+        assert.deepEqual(updated, pesosBefore);
         assert.equal(await energy.count(), 0);
         continue;
       }
@@ -353,7 +409,9 @@ for (const [id, size] of [['me', 12], ['roof', 9.7]]) {
       const rows = energy.getByRole('listitem');
       assert.equal(await rows.count(), 4);
       for (const [i, pct] of [25, 50, 75, 100].entries()) {
-        const limit = Math.floor(Math.min(annual, size * 1315 * 1.0015 * pct / 100));
+        const unrounded = Math.min(annual, size * yieldPerKwp * (pct / 100));
+        const limit = Math.floor(unrounded);
+        assert.equal(updated[i].replace(/\s+/g, ' ').trim(), pct + '% ' + pesos(unrounded * tariff.electricity_rate.php_per_kwh));
         assert.equal((await rows.nth(i).textContent()).trim(), pct + '% ' + limit.toLocaleString('en-PH') + ' kWh');
       }
     }
@@ -374,7 +432,13 @@ test('regions preserve published counts, including zero, and calibration labels'
   for (const slug of ['cebu', 'davao', 'iloilo', 'cdo', 'legazpi', 'calabarzon', 'bacolod']) {
     const card = page.locator('[data-region=' + slug + ']');
     const meta = read('city_detection_counts_' + slug + '.json')._meta;
-    const counts = [meta.n_total_high, meta.n_total_candidate, meta.n_cities_with_detections].map(String);
+    const named = new Set(read('rooftop_solar_' + slug + '.geojson').features
+      .map(f => f.properties)
+      .filter(p => ['high', 'candidate'].includes(p.tier) && p.lgu_name && p.lgu_name !== '(outside mapped franchise LGUs)')
+      .map(p => p.lgu_name));
+    const counts = [meta.n_total_high, meta.n_total_candidate, named.size].map(String);
+    if (slug === 'iloilo') assert.deepEqual([...named].sort(), ['Iloilo City', 'Oton']);
+    if (slug === 'calabarzon') assert.equal(named.size, 8);
     await card.locator('dd[data-key]').last().filter({ hasText: counts[2] }).waitFor();
     assert.deepEqual(await card.locator('dd[data-key]').allTextContents(), counts);
     assert.match(await card.innerText(), ['cebu', 'iloilo', 'calabarzon'].includes(slug)
@@ -414,4 +478,11 @@ test('regions separate partial counts, unreadable metadata and load failures', a
       : slug === 'legazpi' ? /some counts/i : /missing or invalid/i);
     assert.equal(await card.locator('a').getAttribute('href'), '/data/rooftop_solar_' + slug + '.geojson');
   }
+});
+
+test('city estimates keep household fields out of native submissions without JavaScript', async t => {
+  const { page } = await calculator(t, 'me', 'no-js');
+  assert.equal(await page.locator('#me-form [name]').count(), 0);
+  assert.ok(await page.locator('#me-form [type=submit]').isDisabled());
+  assert.match(await page.locator('#me-form').innerText(), /Enable JavaScript/);
 });

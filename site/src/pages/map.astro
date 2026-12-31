@@ -9,34 +9,26 @@ import {
   newHigh,
   newHighPct,
   crossDomainRegions,
-  surveyQuarter,
-  surveyGeneratedDate,
+  detectionGeneratedDate,
 } from "../data/stats";
 ---
-<Base title="rooftop solar map · SolarMap.PH" pathname="/map" description="An open computer-vision survey of rooftop solar across Greater Metro Manila and seven regional franchises. Interactive map of detected installations, per-building panel polygons, and density by city, calibrated to 96% precision on the NCR holdout.">
-  <section class="max-w-6xl mx-auto px-6 pt-8 pb-4">
-    <h1 class="text-3xl md:text-4xl mb-3 leading-tight max-w-4xl">A satellite survey of rooftop solar across Greater Metro Manila, plus {crossDomainRegions} regional franchises.</h1>
+<Base title="Rooftop solar map · SolarMap.PH" pathname="/map" description="Explore satellite detections, panel outlines and detection density across Greater Metro Manila and seven other Philippine survey areas.">
+  <section class="max-w-6xl mx-auto px-6 pt-6 md:pt-8 pb-4">
+    <h1 class="text-3xl md:text-4xl mb-3 leading-tight">Rooftop solar survey map</h1>
     <p class="text-ink-700 max-w-prose leading-relaxed">
-      We trained a computer-vision model on labeled examples of rooftop solar from public mapping data,
-      then validated it against held-out examples it never saw in training. It identifies solar panels at
-      <strong>96% precision on the NCR holdout</strong>. The model surveyed every neighborhood across NCR
-      and the surrounding cities in Bulacan, Cavite, Rizal and Laguna, reading tens of thousands of
-      high-resolution satellite tiles. It identified <strong>{totalDetections} rooftops with detected
-      solar</strong> ({highConfidence} high-confidence above a 0.85 model score, {candidates}
-      below-threshold candidates included for review). Of the {inPolygonHigh} high-confidence detections
-      inside a city polygon, {newHigh} ({newHighPct}%) were not on a prior public map of solar at the time
-      of the scan. Click any city for the count. Zoom in and click a rooftop to see the panels in imagery.
-    </p>
-    <p class="text-xs text-ink-500 font-mono mt-4">
-      survey {surveyQuarter}, generated {surveyGeneratedDate}. NCR calibration last refit 2026-05-10.
+      Inspect satellite detections in Greater Metro Manila and {crossDomainRegions} other survey areas.
     </p>
   </section>
 
   <MapView />
 
   <section class="max-w-6xl mx-auto px-6 py-6 text-xs text-ink-500 leading-relaxed">
-    <p class="mb-2">Model outputs, not official records. Calibrated to 96% precision on the held-out NCR validation set; expect roughly 1 in 25 high-confidence NCR detections to be incorrect. The {crossDomainRegions} franchises outside Metro Manila carry a separate per-domain calibration, or ship as candidate inventory with no precision claim. Treat all of it as a research artifact for further verification, not a permit list.</p>
-    <p class="mb-2">Statistical indicators derived from public data (Esri World Imagery, OpenStreetMap, ESA, Microsoft, NOAA, NASA). Patterns may have legitimate explanations. "Not on any prior public map" is computed as OSM features tagged <code>generator:source=solar</code> within 200 m of the detected tile centroid, the same proximity convention used by DeepSolar (Stanford, 2018) and SPECTRUM (ICSC, 2025). Residential rooftops are aggregated into counts only; see <a href="/privacy" class="text-accent-steel no-underline">/privacy</a>.</p>
-    <p>Cite as: SolarMap.PH ({surveyQuarter}), https://github.com/xmpuspus/solar-map-ph. CC-BY-4.0 on data. Imagery © Esri, Maxar, Earthstar Geographics; building data © OpenStreetMap contributors.</p>
+    <p class="mb-2">
+      The Greater Metro Manila layer, generated {detectionGeneratedDate} (UTC), has <strong>{totalDetections} detected image tiles</strong>, including {highConfidence} high-tier tiles and {candidates} candidates.
+      Among {inPolygonHigh} high-tier tiles inside mapped LGUs, {newHigh} ({newHighPct}%) had no solar tag within 200 m in the OpenStreetMap data we checked.
+    </p>
+    <p class="mb-2">High-tier detections reached 96% precision on the NCR holdout. The map uses local calibration in Cebu, Iloilo and Calabarzon as well. Use scores in other areas to prioritize manual review. The model can miss panels and mistake other surfaces for solar. See the <a href="/regions" class="text-accent-steel">regional counts and data downloads</a>.</p>
+    <p class="mb-2">Nearby OpenStreetMap solar tags provide a point of comparison. The survey does not check utility, permit or other installation records. Public panel outlines exclude residential roofs. Read the <a href="/privacy" class="text-accent-steel">privacy policy</a> and <a href="/methodology" class="text-accent-steel">methodology</a>.</p>
+    <p>Data from <a href="https://github.com/xmpuspus/solar-map-ph" class="text-accent-steel">SolarMap.PH</a> under CC BY 4.0. Imagery © Esri, Maxar, Earthstar Geographics. Building data © OpenStreetMap contributors.</p>
   </section>
 </Base>

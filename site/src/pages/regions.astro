@@ -1,5 +1,6 @@
 ---
 import Base from "../layouts/Base.astro";
+import { calibrationLabels, readRegionalEvidence } from "../data/region-evidence";
 // regions.json is the source of truth at pipeline/regions/regions.json; a copy
 // lives here because Vercel only uploads files under site/ for builds. Keep
 // the two in sync (a CI check could enforce this in a future quarter).
@@ -18,19 +19,65 @@ type Region = {
 
 const regions = regionsCfg.regions as Region[];
 
-// v1.2: regions with a per-domain Platt calibration fit on a scan-realistic
-// holdout (see detection/train/v5_region_holdout/clf_v5_calibration.json).
-// The rest have too few labels and ship as honest candidate inventory.
-const calibrated = new Set(["cebu", "iloilo", "calabarzon"]);
+const comparison = readRegionalEvidence();
+const calibrated = new Set(
+  comparison.filter(r => r.evidence?.calibration === "regional_holdout").map(r => r.slug),
+);
+const count = (value: number | undefined) => value?.toLocaleString("en-PH") ?? "Unavailable";
 ---
 <Base title="Regions · SolarMap.PH" pathname="/regions" description="SolarMap.PH multi-region coverage: NCR (calibrated), plus cross-domain scans of seven additional Philippine franchise areas.">
-  <section class="max-w-prose mx-auto px-6 pt-10 pb-6">
-    <h1 class="text-3xl mb-4 leading-tight text-ink-900 tracking-tight">NCR is calibrated and holdout-validated. Seven more franchises are scanned, three of them calibrated.</h1>
-    <p class="text-base text-ink-700 leading-relaxed mb-2">
-      Greater Metro Manila is the calibrated, holdout-validated, SAM-segmented region (v1.0). SolarMap.PH also publishes cross-domain detections for seven additional Philippine franchise areas: Cebu, Davao, Iloilo, Cagayan de Oro, Legazpi, the Calabarzon belt south of Meralco, and Bacolod / Negros Occidental.
+  <section class="max-w-5xl mx-auto px-6 pt-10 pb-8">
+    <h1 class="text-3xl md:text-4xl mb-3 leading-tight">Regional solar survey</h1>
+    <p class="text-ink-700 max-w-prose leading-relaxed">
+      Browse satellite detections across Greater Metro Manila and seven other Philippine survey areas. Use the map to inspect detections, or download the count summary and source layers for your own analysis.
     </p>
-    <p class="text-base text-ink-700 leading-relaxed">
-      v1.2 retrained the canonical classifier region-stratified (<code class="bg-ink-300/15 px-1">clf_v5</code>, sha256 <code class="bg-ink-300/15 px-1">5cc0a093</code>) and added a per-domain calibration fit on a scan-realistic holdout. Cebu, Iloilo and Calabarzon now carry a conservative per-domain precision; Davao, CDO, Legazpi and Bacolod have too few labels and ship as honest candidate inventory (no precision claim). The published region detections themselves are unchanged from v1.1 (clf_v4-scored; v1.2 does not re-scan); clf_v5 is canonical for future scans. The same residential-suppression policy applies in every region.
+    <div class="flex flex-wrap items-center justify-between gap-3 mt-7 mb-3">
+      <h2 id="regional-comparison" class="text-xl text-ink-900">Published tile counts</h2>
+      <a href="/data/regional-survey.csv" download class="btn no-underline min-h-[44px]">Download summary CSV</a>
+    </div>
+    <p class="text-sm mb-3 text-ink-700">Each detection covers a 240 m image tile. Dates refer to file generation in UTC. The source imagery can be older.</p>
+    <div class="overflow-x-auto border border-ink-300/40" tabindex="0" role="region" aria-labelledby="regional-comparison">
+      <table class="w-full text-sm text-left" id="area-table" role="table">
+        <thead class="bg-paper-alt text-ink-700">
+          <tr>
+            <th scope="col" class="px-3 py-2">Survey area</th>
+            <th scope="col" class="px-3 py-2 min-w-36">Evidence</th>
+            <th scope="col" class="px-3 py-2 text-right">Scanned</th>
+            <th scope="col" class="px-3 py-2 text-right">High tier</th>
+            <th scope="col" class="px-3 py-2 text-right">Candidate</th>
+            <th scope="col" class="px-3 py-2 text-right">Below tier</th>
+            <th scope="col" class="px-3 py-2">Open</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-ink-300/30">
+          {comparison.map(({ slug, name, evidence, filename }) => (
+            <tr data-comparison-region={slug}>
+              <th scope="row" class="px-3 py-3 text-ink-900 font-medium">{name}</th>
+              <td class="px-3 py-3 text-ink-700">
+                {evidence ? (
+                  <>{evidence.partial && <strong class="block">Partial scan</strong>}<span>{calibrationLabels[evidence.calibration]}</span><time class="block text-xs text-ink-500" datetime={evidence.generatedUtc}>{evidence.generatedUtc.slice(0, 10)}</time></>
+                ) : "Unavailable"}
+              </td>
+              <td data-label="Scanned" class="px-3 py-3 text-right tabular-nums">{count(evidence?.tilesScanned)}</td>
+              <td data-label="High tier" class="px-3 py-3 text-right tabular-nums">{count(evidence?.high)}</td>
+              <td data-label="Candidate" class="px-3 py-3 text-right tabular-nums">{count(evidence?.candidate)}</td>
+              <td data-label="Below tier" class="px-3 py-3 text-right tabular-nums">{count(evidence?.excluded)}</td>
+              <td class="px-3 py-3 whitespace-nowrap">
+                {evidence ? (
+                  <div class="flex gap-3 text-accent-steel">
+                    <a href={`/map?region=${slug}`} aria-label={`Open ${name} on the map`}>Map</a>
+                    <a href={`/data/${filename}`} aria-label={`Download ${name} GeoJSON`} download>GeoJSON</a>
+                  </div>
+                ) : "Unavailable"}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+    <p class="text-xs text-ink-500 leading-relaxed mt-3 max-w-prose">
+      High tier and candidate are the two tiers counted on the map. The below-tier column counts only lower-scoring tiles retained in the published file. The area details below count named cities and municipalities (LGUs) with high-tier or candidate tiles. Tiles outside mapped LGUs still contribute to tile totals.
+      High scores in areas without local calibration are candidates for review. Use the counts to understand the survey's coverage and review workload. Different scan extents and calibration prevent comparisons of adoption rates.
     </p>
   </section>
 
@@ -38,44 +85,40 @@ const calibrated = new Set(["cebu", "iloilo", "calabarzon"]);
     <div class="grid gap-4 md:grid-cols-2">
 
       <article class="border border-ink-300/40 bg-paper p-5">
-        <p class="text-xs uppercase tracking-wider text-ink-500 font-mono mb-1">v1.0 calibrated</p>
+        <p class="text-xs text-ink-500 mb-1">NCR holdout</p>
         <h2 class="text-xl mb-1 text-ink-900">Greater Metro Manila</h2>
         <p class="text-xs text-ink-500 mb-3 font-mono">Franchise: Meralco</p>
         <dl class="grid grid-cols-2 gap-y-1.5 text-sm">
-          <dt class="text-ink-500">High-confidence detections</dt>
-          <dd class="text-right font-mono tabular-nums text-ink-900">280</dd>
-          <dt class="text-ink-500">Candidate detections</dt>
-          <dd class="text-right font-mono tabular-nums text-ink-700">235</dd>
-          <dt class="text-ink-500">Cities with detections</dt>
-          <dd class="text-right font-mono tabular-nums text-ink-900">41</dd>
-          <dt class="text-ink-500">Aggregate kWp identified</dt>
-          <dd class="text-right font-mono tabular-nums text-ink-900">69.9 MWp</dd>
-          <dt class="text-ink-500">Calibration</dt>
-          <dd class="text-right text-ink-900">F1 = 0.87 on holdout</dd>
+          <dt class="text-ink-500">High-tier tiles</dt>
+          <dd class="text-right font-mono tabular-nums text-ink-900">{count(comparison[0].evidence?.high)}</dd>
+          <dt class="text-ink-500">Candidate tiles</dt>
+          <dd class="text-right font-mono tabular-nums text-ink-700">{count(comparison[0].evidence?.candidate)}</dd>
+          <dt class="text-ink-500">Available geometry</dt>
+          <dd class="text-right text-ink-900">Image tiles and eligible building polygons</dd>
         </dl>
         <a href="/map" class="inline-block mt-4 text-sm text-accent-steel no-underline hover:text-ink-900">Open the interactive map &rarr;</a>
       </article>
 
       {regions.map((r) => (
         <article class="border border-ink-300/40 bg-paper p-5" data-region={r.slug}>
-          <p class="text-xs uppercase tracking-wider text-ink-500 font-mono mb-1">{calibrated.has(r.slug) ? "v1.2 per-domain calibrated" : "cross-domain candidate"}</p>
+          <p class="text-xs text-ink-500 mb-1">{calibrated.has(r.slug) ? "v1.2 per-domain calibrated" : "cross-domain candidate"}</p>
           <h2 class="text-xl mb-1 text-ink-900">{r.display_name}</h2>
           <p class="text-xs text-ink-500 mb-3 font-mono">Franchise: {r.franchise} ({r.franchise_full})</p>
           <dl class="grid grid-cols-2 gap-y-1.5 text-sm" data-stats-for={r.slug}>
-            <dt class="text-ink-500">High-confidence detections</dt>
+            <dt class="text-ink-500">{calibrated.has(r.slug) ? "Calibrated high-tier tiles" : "High scores (no local calibration)"}</dt>
             <dd class="text-right font-mono tabular-nums text-ink-900" data-key="n_total_high">Unavailable</dd>
-            <dt class="text-ink-500">Candidate detections</dt>
+            <dt class="text-ink-500">Candidate-tier tiles</dt>
             <dd class="text-right font-mono tabular-nums text-ink-700" data-key="n_total_candidate">Unavailable</dd>
-            <dt class="text-ink-500">Cities with detections</dt>
-            <dd class="text-right font-mono tabular-nums text-ink-900" data-key="n_cities_with_detections">Unavailable</dd>
+            <dt class="text-ink-500">Named LGUs with high-tier or candidate tiles</dt>
+            <dd class="text-right font-mono tabular-nums text-ink-900" data-key="mappedLgus">Unavailable</dd>
             <dt class="text-ink-500">Served LGUs in franchise</dt>
             <dd class="text-right text-ink-700">{r.served_lgus.length}</dd>
             <dt class="text-ink-500">Calibration</dt>
             <dd class="text-right text-ink-700">{calibrated.has(r.slug) ? "Per-domain (v1.2), conservative" : "Uncalibrated, candidate inventory"}</dd>
           </dl>
           <p class="mt-4 text-xs text-ink-500 leading-relaxed" data-data-line>
-            <span role="status" data-count-status></span> Direct GeoJSON link
-            <a href={`/data/rooftop_solar_${r.slug}.geojson`} class="text-accent-steel no-underline">/data/rooftop_solar_{r.slug}.geojson</a>.
+            <span role="status" data-count-status></span>
+            <a href={`/data/rooftop_solar_${r.slug}.geojson`} class="text-accent-steel no-underline">Download {r.display_name} GeoJSON</a>
           </p>
         </article>
       ))}
@@ -83,12 +126,10 @@ const calibrated = new Set(["cebu", "iloilo", "calabarzon"]);
     </div>
 
     <section class="mt-10 max-w-prose mx-auto text-sm text-ink-700 leading-relaxed">
-      <h2 class="text-lg text-ink-900 mb-2">Honesty about the cross-domain regions (v1.2)</h2>
-      <p class="mb-2">NCR is the calibrated reference (holdout precision 95.9%, F1 0.87). A v1.2 domain-shift measurement found that pure geographic shift between NCR and the seven regions is small (within NCR's own training-vs-scan envelope); the real problem was a calibration gap. The curated training set is ~0.88-separable from the natural scan distribution even within NCR, so the v1.1 implied cross-region precision was an overestimate everywhere.</p>
-      <p class="mb-2">v1.2 retrained region-stratified (<code class="bg-ink-300/15 px-1">clf_v5</code>) and fit a per-domain calibration on a scan-realistic holdout. Cebu, Iloilo and Calabarzon have enough labels for a conservative per-domain precision (small holdouts, treat as lower bounds). Davao, CDO, Legazpi and Bacolod do not and remain an honest <em>candidate inventory</em>, with no precision claim rather than a fabricated one.</p>
-      <p class="mb-2">A visual audit of the top cross-domain detections (32 tiles across all regions, see <code class="bg-ink-300/15 px-1">docs/screenshots/qa-2026-05/region-spot-check/</code>) confirmed 28/32 rooftop solar, 3 ground-mount solar farms, 1 blue-roof false positive. These are the same failure modes as NCR's audit, now added to the v1.2 training set as hard negatives.</p>
-      <p class="mb-2">v1.2 also adds a per-detection SAM kWp estimate as a coarse scalar (each mask verified by a CLIP + classifier check before its area counts; Legazpi's lone false-positive correctly estimates 0 kWp). Detections remain at tile granularity (240 m), so no per-building polygons for these regions, so there is no individual-building exposure.</p>
-      <p>Same residential-suppression policy applies in every region: tile-granularity detections do not reveal individual buildings, per <a href="/privacy" class="no-underline text-accent-steel">RA 10173</a>.</p>
+      <h2 class="text-lg text-ink-900 mb-2">Calibration varies by survey area</h2>
+      <p class="mb-2">On the Greater Metro Manila holdout, precision was 95.9% and F1 was 0.87. Cebu, Iloilo and Calabarzon each have a smaller local holdout. In Davao, Cagayan de Oro, Legazpi and Bacolod, even a high score needs visual review.</p>
+      <p class="mb-2">Reviewers checked 32 selected regional tiles and found 28 rooftop arrays, three ground-mounted projects and one blue roof. This selection cannot measure accuracy across the survey.</p>
+      <p>Outside Greater Metro Manila, public layers contain tile points. Read about <a href="/methodology">model validation</a> and <a href="/privacy">residential privacy</a>.</p>
     </section>
   </section>
 
@@ -112,8 +153,17 @@ const calibrated = new Set(["cebu", "iloilo", "calabarzon"]);
 
       let meta: Record<string, unknown> | undefined;
       try {
-        const published = JSON.parse(body)?._meta;
-        if (published?.region === slug) meta = published;
+        const { _meta: published, rows } = JSON.parse(body);
+        if (published?.region === slug) {
+          const validRows = Array.isArray(rows) && rows.every(row =>
+            typeof row?.name === "string" && row.name.trim() &&
+            Number.isSafeInteger(row.n_high) && row.n_high >= 0 &&
+            Number.isSafeInteger(row.n_candidate) && row.n_candidate >= 0);
+          const mappedLgus = validRows ? new Set(rows
+            .filter(row => !row.name.startsWith("(") && (row.n_high || row.n_candidate))
+            .map(row => row.name)).size : undefined;
+          meta = { ...published, mappedLgus };
+        }
       } catch {
         // Unreadable JSON has no usable metadata.
       }
@@ -132,4 +182,20 @@ const calibrated = new Set(["cebu", "iloilo", "calabarzon"]);
       else if (available < fields.length) status.textContent = "Some counts are missing or invalid.";
     });
   </script>
+  <style>
+    #area-table a, article a { display:inline-flex; min-width:44px; min-height:44px; align-items:center }
+    #area-table td:last-child { padding-block:.25rem }
+    @media(max-width:767px) {
+      #area-table, #area-table tbody { display:block }
+      #area-table thead { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%) }
+      #area-table tbody tr { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); padding:.8rem .9rem .3rem; gap:.25rem .75rem }
+      #area-table th, #area-table td { padding:0; text-align:left }
+      #area-table th, #area-table td:nth-child(2), #area-table td:last-child { grid-column:1/-1 }
+      #area-table th { font-size:1rem; font-weight:600 }
+      #area-table time { display:inline; margin-left:.5rem }
+      #area-table td:nth-child(2) { font-size:.8rem; padding-bottom:.4rem }
+      #area-table td[data-label] { font-feature-settings:"tnum"; font-weight:600 }
+      #area-table td[data-label]::before { content:attr(data-label); display:block; color:rgb(var(--ink-500)); font-size:.75rem; font-weight:400 }
+    }
+  </style>
 </Base>

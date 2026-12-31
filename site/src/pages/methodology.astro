@@ -3,12 +3,23 @@ import Base from "../layouts/Base.astro";
 ---
 <Base title="methodology · SolarMap.PH" pathname="/methodology" description="How SolarMap.PH detects rooftop solar: model training, calibration to 96% precision, active-learning rounds, and the SAM segmentation that turns tile detections into per-building panel polygons.">
   <article class="max-w-prose mx-auto px-6 pt-8 pb-12 prose prose-sm">
-    <h1 class="text-3xl mb-2">From four satellite channels to one map color.</h1>
-    <p class="text-xs text-ink-500 font-mono mb-4 not-prose">Last reviewed 2026-05. Refreshed each quarter when the caveats change.</p>
-    <p class="text-base text-ink-700 mb-8 leading-relaxed">The pipeline is a single Python script (<code class="bg-ink-300/15 px-1">pipeline/pipeline.py</code>), reproducible by anyone with Earth Engine access.</p>
+    <h1 class="text-3xl mb-4">How SolarMap.PH estimates solar output and maps detections</h1>
+    <section id="planner" class="space-y-3 text-base text-ink-700 leading-relaxed mb-8">
+      <h2 class="text-xl">How two quotes can give the same savings</h2>
+      <p>A larger array can produce more electricity than you can use during the day. With zero export credit, the extra output has no bill value in the <a href="/compare">quote comparison</a>.</p>
+      <p><strong>Roof space.</strong> Multiply the footprint by 80% usable area and 0.15 kWp per usable square metre. Round to the nearest 0.1 kWp. This screens for space only. Check the actual roof, shade, setbacks and mounting with an installer.</p>
+      <p><strong>Monthly generation.</strong> We use <a href="/data/solar-climate.json">NASA POWER horizontal sunlight</a> at one reference point per region. Divide daily kWh/m² by 1 kW/m² reference irradiance. Multiply those equivalent hours by days in the month, array kWp and the performance ratio. We use a 365-day year and an editable 80% example for losses. A coarse grid can give two cities the same profile. This model excludes roof tilt, hourly shadow and batteries.</p>
+      <p><strong>Annual screening.</strong> The address and city tools sum the Greater Metro Manila profile. For each self-use scenario, multiply annual generation by the share consumed as it is generated. Cap this at annualized billed kWh if entered. Multiply by the <a href="/data/tariff.json">Meralco benchmark</a> and cap at 12 monthly bills. No export credits apply.</p>
+      <p><strong>Quote comparison.</strong> Here the slider describes the share of household demand during solar hours. For each month, take the smaller of potential generation and that daytime demand. Monthly demand stays constant across the year. Use billed kWh or, if blank, bill divided by the rate. At 300 kWh/month and a 50% daytime share, at most 150 kWh/month can replace purchases. Hourly mismatches can lower this figure.</p>
+      <p><strong>Credits and payback.</strong> Apply the purchase rate to energy used at home and cap at the monthly bill. Only if you enable exports, multiply the remaining generation by your own credit rate up to that month’s remaining bill. Actual credits may carry forward. We exclude carryover, cash payouts and tariff changes. Some charges remain payable even if the model reaches the cap. Divide each installed price by its annual offset to estimate simple payback at first-year conditions. For incremental payback we divide the additional price by the extra annual offset. Neither calculation includes interest, servicing, degradation or replacements.</p>
+      <p>Compare the <a href="/data/utility-examples.json">dated DOE Portal rate examples</a> with your own bill and confirm the applicable export credit with your utility. No calculator sends your coordinates to NASA or PVGIS.</p>
+    </section>
+    <h2 class="text-2xl mb-4">The quarterly city signal</h2>
+    <p class="text-base text-ink-700 mb-8 leading-relaxed">The Earth Engine pipeline in <code>pipeline/pipeline.py</code> produces this city-level indicator separately from the detection survey.</p>
 
     <figure class="my-8 not-prose">
-      <div class="bg-paper-alt border border-ink-300/40 p-4 overflow-x-auto">
+      <p class="text-xs text-ink-500 mb-2">Scroll sideways to read the full diagram.</p>
+      <div class="bg-paper-alt border border-ink-300/40 p-4 overflow-x-auto" role="region" aria-label="City solar indicator calculation" tabindex="0">
         <pre class="mermaid text-ink-900">
 flowchart LR
   S2NIR["Sentinel-2 B8<br/>NIR delta"]
@@ -65,7 +76,7 @@ flowchart LR
 
     <h2 class="text-xl mt-6 mb-2">What SolarMap.PH does not claim</h2>
     <ul class="list-disc pl-5 text-base text-ink-700 leading-relaxed space-y-1 mb-4">
-      <li>No individual-rooftop detection. We do not, and will not, identify any specific home or building as solar.</li>
+      <li>The public building layer excludes known residential roofs. The regional layers show tile centers.</li>
       <li>No address-level data. No PII is ingested or published.</li>
       <li>No causal claim. The composite correlates with PV adoption but could also reflect roof reconstruction, paint changes, or sensor drift. We say "consistent with," never "proves."</li>
       <li>No prosecution-grade evidence. This data is for civic transparency and homeowner research, not enforcement.</li>
@@ -77,7 +88,6 @@ flowchart LR
       <li><strong>Meralco aggregate registry counts</strong> from public reports, refreshed quarterly. See <code>pipeline/meralco_aggregates.json</code>.</li>
       <li><strong>DOE LGU-level net-metering counts</strong> where published.</li>
       <li><strong>LGU permit cost and delay table</strong>: hand-curated, verified rows only. See <code>pipeline/lgu_friction.json</code>. Open a PR to contribute.</li>
-      <li><strong>Solar yield</strong> comes from the bundled <a href="/data/tariff.json">calculator assumptions</a>. Both tools adjust it for latitude and multiply by estimated system size. The city calculator uses a representative point, and the roof tool uses the lookup location. Neither queries PVGIS.</li>
     </ul>
 
     <h2 class="text-xl mt-6 mb-2">Reproducibility</h2>
@@ -127,10 +137,10 @@ flowchart LR
     <p class="text-base text-ink-700 leading-relaxed mb-3">
       Both numbers are low. Even at the most generous interpretation, fewer than 1 in 5 hot-spots show visible solar panels in the reviewable hi-res imagery.
     </p>
-    <h3 class="text-lg mt-6 mb-2">What that actually means</h3>
+    <h3 class="text-lg mt-6 mb-2">Most of the reviewed hot spots lacked visible panels</h3>
     <ul class="list-disc pl-5 text-base text-ink-700 leading-relaxed space-y-2 mb-4">
       <li>The pin layer surfaces <strong>statistically anomalous rooftop change</strong>, not <strong>confirmed solar arrays</strong>. Most pixel-level darkening is reroofing, asphalt resurfacing, paint changes, or atmospheric leftovers from cloud-mask, not solar panels.</li>
-      <li>This is a <strong>lower bound</strong>. Esri PH imagery is typically 1-3 years stale. Solar installs from 2024-2026 may exist on the ground but not yet in our reference imagery, so they get marked "not_solar" in the validation. Real precision is higher than 3.6% but we cannot prove how much higher without fresher imagery.</li>
+      <li>This is a <strong>lower bound</strong>. Esri PH imagery is typically 1-3 years stale. Solar installs from 2024-2026 may exist on the ground but not yet in our reference imagery, so they get marked "not_solar" in the validation. Newer imagery is needed to check whether the 3.6% estimate changes.</li>
       <li>The hot-spot extraction currently uses NIR-only local-anomaly detection. The map-level diff visualization uses the tighter NIR-and-SWIR fingerprint. A v1.1 hot-spot extraction tightened to multi-channel would likely raise precision substantially. Pencilled in.</li>
       <li>The <strong>city-aggregate composite score</strong> remains usable: individual false positives wash out across hundreds of pixels, and the overall darkening pattern still tracks rooftop turnover (which correlates with solar adoption when zoomed out).</li>
     </ul>
@@ -169,7 +179,8 @@ flowchart LR
     </p>
 
     <figure class="my-6 not-prose">
-      <div class="bg-paper-alt border border-ink-300/40 p-4 overflow-x-auto">
+      <p class="text-xs text-ink-500 mb-2">Scroll sideways to read the full diagram.</p>
+      <div class="bg-paper-alt border border-ink-300/40 p-4 overflow-x-auto" role="region" aria-label="Classifier training and inference" tabindex="0">
         <pre class="mermaid text-ink-900">
 flowchart TB
   subgraph TRAIN[Training]
@@ -194,7 +205,7 @@ flowchart TB
   end
   subgraph SCAN[NCR scan]
     direction TB
-    GRID["240 m grid over NCR<br/>16,544 tiles"]
+    GRID["240 m grid over Greater Metro Manila"]
     SCANEMB["CLIP embedding"]
     SCORE["classifier score per tile"]
     HIGH["high tier<br/>score 0.85 and up"]
@@ -294,15 +305,15 @@ flowchart TB
 
     <h3 class="text-lg mt-6 mb-2">Cross-match against OpenStreetMap</h3>
     <p class="text-base text-ink-700 leading-relaxed mb-3">
-      For every CNN detection we look up the nearest OSM-tagged solar location and treat detections within 200 m as "confirmed by OSM" (model rediscovers known solar) and detections farther away as "new" (model proposes solar OSM has not tagged). On the production v4 round-3 NCR scan (16,544 tiles on a 240 m grid, 515 detections; a franchise extension to the Bulacan / Cavite / Rizal / Laguna industrial belts is queued for a future quarter):
+      We compare the tile center with the nearest OpenStreetMap solar feature within 200 m. A nearby tag may describe another building. The following counts describe the Greater Metro Manila layer.
     </p>
     <ul class="list-disc pl-5 text-base text-ink-700 leading-relaxed space-y-1 mb-4">
-      <li>HIGH-CONFIDENCE TIER (280 detections, score &ge; 0.85): <strong>36 confirmed by OSM (13%) &middot; 244 new (87%)</strong>. 277 of these 280 land inside a city polygon; 3 fall on LGU borders.</li>
-      <li>CANDIDATE TIER (235 detections, score 0.70-0.85): <strong>20 confirmed (9%) &middot; 215 new (91%)</strong>.</li>
+      <li>HIGH-CONFIDENCE TIER (280 detections, score &ge; 0.85): <strong>36 with a nearby tag (13%) &middot; 244 without (87%)</strong>. 277 of these 280 land inside a city polygon; 3 fall on LGU borders.</li>
+      <li>CANDIDATE TIER (235 detections, score 0.70-0.85): <strong>20 with a nearby tag (9%) &middot; 215 without (91%)</strong>.</li>
       <li>Per-building polygons after SAM segmentation + residential suppression: <strong>384 buildings, 69.9 MWp aggregate</strong>. The published per-building dataset is non-residential only by policy; see <a href="/privacy" class="no-underline text-accent-steel">/privacy</a>.</li>
     </ul>
     <p class="text-base text-ink-700 leading-relaxed mb-3">
-      This is a useful sanity check for the classifier. If almost every detection re-mapped an OSM point, the model would just be memorizing training data; if none did, the model would be hallucinating. The ~13% confirmed / ~87% new split at the high tier is consistent with a classifier that learned the visual signature of rooftop PV well enough to recognize it on buildings the OSM community has not yet mapped, in a region where OSM rooftop-solar tagging is sparse. "Within 200 m" is the same proximity convention used by DeepSolar (Stanford, 2018) and SPECTRUM (ICSC, 2025).
+      A missing OpenStreetMap tag says nothing about installation date, utility records or approval. Check <a href="/regions">regional coverage</a> before comparing areas. The date on each file records processing. Imagery dates may differ.
     </p>
     <p class="text-base text-ink-700 leading-relaxed mb-3">
       The "candidate" tier is noisier: many genuine borderline cases plus more visually-ambiguous false positives. The high-confidence tier is the production set.
@@ -310,7 +321,7 @@ flowchart TB
 
     <h3 class="text-lg mt-6 mb-2">Coverage scan</h3>
     <p class="text-base text-ink-700 leading-relaxed mb-3">
-      We tile NCR (14.20-14.85 N, 120.88-121.22 E) on a 240 m grid, no overlap: 16,544 tiles. A Phase 5 extension to the Bulacan / Cavite / Rizal / Laguna industrial belts (45,752 tiles total) is staged in <code>detection/scan/luzon_scan.py</code> and queued for a future quarter. Each tile is fetched from Esri, embedded with CLIP-ViT-L, and scored by the classifier. Results at score ≥ 0.70 are written to <code>site/public/data/rooftop_solar_ncr.geojson</code> with a <em>tier</em> property (<code>high</code> for ≥ 0.85, <code>candidate</code> otherwise). The "your roof" page surfaces detections within 1.5 km of the user's geocoded address.
+      The <a href="/data/rooftop_solar_ncr.geojson">published Greater Metro Manila layer</a> records 45,417 scanned tiles. An earlier NCR scan covered 16,544 tiles. Coverage can change between runs. Each 240 m tile is embedded with CLIP and scored by the classifier. The Greater Metro Manila release uses the high tier at 0.85 and retains candidates from 0.70 up to that threshold. The regional CSV separates lower scores retained for audit.
     </p>
     <p class="text-base text-ink-700 leading-relaxed mb-3">
       The base detection layer outputs tile-level Points (the 240 m square center). v2.1 (next section) localizes panels at building-polygon resolution.
@@ -322,7 +333,8 @@ flowchart TB
     </p>
 
     <figure class="my-6 not-prose">
-      <div class="bg-paper-alt border border-ink-300/40 p-4 overflow-x-auto">
+      <p class="text-xs text-ink-500 mb-2">Scroll sideways to read the full diagram.</p>
+      <div class="bg-paper-alt border border-ink-300/40 p-4 overflow-x-auto" role="region" aria-label="Panel outlines and building matching" tabindex="0">
         <pre class="mermaid text-ink-900">
 flowchart TB
   TILE["High-confidence tile<br/>from classifier scan"]
@@ -457,6 +469,15 @@ flowchart TB
         el.innerHTML = src;
       }
       await mermaid.run({ nodes: Array.from(sources.keys()) as HTMLElement[] });
+      for (const svg of document.querySelectorAll<SVGSVGElement>(".mermaid svg")) {
+        svg.style.maxWidth = "none";
+        svg.style.width = svg.viewBox.baseVal.width + "px";
+        svg.style.height = "auto";
+        const pane = svg.closest("[role=region]")!;
+        const cue = pane.previousElementSibling as HTMLElement;
+        cue.hidden = pane.scrollWidth <= pane.clientWidth;
+        svg.setAttribute("aria-label", pane.getAttribute("aria-label")!);
+      }
     }
 
     render();

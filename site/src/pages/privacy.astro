@@ -24,7 +24,7 @@ import Base from "../layouts/Base.astro";
       <li>High-resolution panel boundaries that could be used to infer specific household equipment.</li>
     </ul>
     <p class="text-base text-ink-700 leading-relaxed mt-3">
-      A residential-leak check runs against every published per-building dataset; the build fails if any feature with a residential OSM tag (<code class="text-sm">house</code>, <code class="text-sm">apartments</code>, <code class="text-sm">residential</code>, <code class="text-sm">detached</code>, etc.) reaches the public file. See <a href="https://github.com/xmpuspus/solar-map-ph/blob/main/scripts/check_no_residential_leaks.py" class="text-accent-steel no-underline">scripts/check_no_residential_leaks.py</a>.
+      A separate release check flags features with a residential OpenStreetMap tag (<code class="text-sm">house</code>, <code class="text-sm">apartments</code>, <code class="text-sm">residential</code>, <code class="text-sm">detached</code>, etc.) in the public building file. See <a href="https://github.com/xmpuspus/solar-map-ph/blob/main/scripts/check_no_residential_leaks.py" class="text-accent-steel no-underline">scripts/check_no_residential_leaks.py</a>.
     </p>
 
     <h2 class="text-xl mt-8 mb-3 text-ink-900">Data Privacy Act (RA 10173) posture</h2>
@@ -45,10 +45,9 @@ import Base from "../layouts/Base.astro";
 
     <h2 class="text-xl mt-8 mb-3 text-ink-900">Takedown channel</h2>
     <p class="text-base text-ink-700 leading-relaxed mb-3">
-      If a published per-building feature appears to identify a private residence, or you believe a specific detection is incorrect and harmful to publish, request takedown via either:
+      If a published per-building feature appears to identify a private residence, or you believe a specific detection is incorrect and harmful to publish, request removal privately. Keep addresses and identifying details out of public issues.
     </p>
     <ul class="list-disc list-outside ml-5 text-ink-700 leading-relaxed space-y-1">
-      <li>Open a <a href="https://github.com/xmpuspus/solar-map-ph/issues/new?labels=takedown&amp;template=takedown.md" class="text-accent-steel no-underline">GitHub issue with the <code class="text-sm">takedown</code> label</a> (preferred, public audit trail).</li>
       <li>Email <a href="mailto:xpuspus@gmail.com?subject=Takedown%20request" class="text-accent-steel no-underline">xpuspus@gmail.com</a> with subject <em>Takedown request</em> and the OSM way id or coordinates.</li>
       <li>For an open security advisory (e.g. an active doxxing concern), use the GitHub Security tab: <a href="https://github.com/xmpuspus/solar-map-ph/security/advisories/new" class="text-accent-steel no-underline">private advisory form</a>.</li>
     </ul>
@@ -75,7 +74,7 @@ import Base from "../layouts/Base.astro";
       <li><a href="https://server.arcgisonline.com" class="text-accent-steel no-underline">Esri World Imagery</a> receives geographic bounds to render satellite imagery.</li>
     </ul>
     <p class="text-base text-ink-700 leading-relaxed mt-3">
-      The browser adjusts a bundled yield estimate for latitude. The lookup sends no request to PVGIS. Copying an address link includes the search text in its fragment, visible to anyone you send it to. Opening it fills the form. The recipient chooses whether to submit.
+      The calculators read bundled sunlight profiles. Your location never goes to NASA or PVGIS. The quote comparison receives only numeric inputs from a roof or city result in the URL fragment. It removes that fragment on load. The site does not store the numbers. Printed and downloaded reports contain the inputs you chose. Copying an address link includes the search text in its fragment, visible to anyone you send it to. Opening it fills the form. The recipient chooses whether to submit.
     </p>
 
     <h2 class="text-xl mt-8 mb-3 text-ink-900">Telemetry, cookies, analytics</h2>
@@ -85,11 +84,11 @@ import Base from "../layouts/Base.astro";
 
     <h2 class="text-xl mt-8 mb-3 text-ink-900">Verifiable history</h2>
     <p class="text-base text-ink-700 leading-relaxed">
-      Every published dataset is reproducible from the committed embeddings and pinned dependencies. Every quarterly release is tagged in git. If a feature is removed via takedown, the version history preserves the audit trail of when, why, and which way id was affected.
+      The repository includes input snapshots, processing scripts and a changelog. External imagery and utility records can change. If a feature is removed via takedown, the version history preserves the audit trail of when, why, and which way id was affected.
     </p>
 
     <p class="text-[11px] text-ink-500 mt-12 pt-6 border-t border-ink-300/30">
-      All data sourced from public records (Esri World Imagery, OpenStreetMap, ESA, Microsoft, NOAA, NASA). SolarMap.PH computes statistical indicators only. Specific allegations, if any, require independent investigation and corroboration. Last reviewed 2026-05-13.
+      All data sourced from public records (Esri World Imagery, OpenStreetMap, ESA, Microsoft, NOAA, NASA). SolarMap.PH computes statistical indicators only. Specific allegations, if any, require independent investigation and corroboration. Planner data flows reviewed 2026-12-31.
     </p>
   </section>
 </Base>

@@ -8,24 +8,22 @@ status: published
 
 # 2026-Q2: inaugural release
 
-ICSC says roughly one-third of rooftop solar in Meralco's franchise is unregistered. Manila Times calls it "guerrilla solar." Sen. Sherwin Gatchalian wants the permitting fixed. Sen. Grace Poe pushed cap-raise legislation as far back as 2018. ERC has historically opposed it. LGUs charge ten times more for the same permit depending on which side of the same province you live on.
-
-Where, exactly? Here is one answer, computed from public satellite data.
+The Q2 survey asks where satellite imagery shows signs of rooftop solar. It also compares city-level changes in reflected light, temperature and night lighting.
 
 ## What we found
 
 Two parallel pipelines over the Meralco franchise area (50 cities and municipalities plus surrounding cities in Bulacan, Cavite, Rizal, and Laguna, about 9,300 km², roughly 22 million people):
 
-1. **The detection pipeline** (CLIP + logistic regression at sub-tile resolution): 515 rooftops with detected solar across 41 cities. 280 high-confidence detections at the 0.85 score threshold. 87% of the high-confidence detections (242 of 277 that fall inside a city polygon) are not on any prior public map of solar at the time of the scan. After SAM segmentation, 384 rooftops localize to a specific OSM building footprint with a per-roof panel polygon and a kWp estimate, for an aggregate of 69.9 MWp identified at sub-building resolution.
+1. **Image detections.** The classifier flagged 515 image tiles in Greater Metro Manila. Of those, 280 reached the 0.85 threshold. We found 277 of the high-tier tiles inside surveyed city boundaries. Of those, 242 (87%) lacked an OpenStreetMap solar tag within 200 m. The separate public building layer has 384 non-residential features. A tile can cover several roofs.
 2. **The Earth Engine composite signal** (Sentinel-2 NIR/SWIR, Landsat 8/9 LST, VIIRS DNB) over 61 cities, baseline 2022. Top 3 cities by composite signal strength this quarter: **Valenzuela** (z = 1.23), **Malabon** (z = 0.91), **Baras** (z = 0.72). Antipolo and Teresa round out the top 5.
 
-For context, Meralco's public reports place the formal net-metering registry at roughly 170 MW aggregate across ~20,000 installations. ICSC's estimate of ~33% unregistered implies a much larger informal-solar tail. The 69.9 MWp our per-building pipeline identified is a lower bound on the visible rooftop solar across the cities we surveyed; the survey only covers Greater Metro Manila, not the full franchise, and the SAM segmentation cannot localize every detection to an OSM building.
+**Correction, 31 December 2026.** The original article described image tiles as rooftops and overstated the scope of the OpenStreetMap comparison. A missing tag cannot show when someone installed a system or whether they registered it. We corrected the units above.
 
 **Update, 24 December 2026.** The registry and the satellite survey cover different areas and groups of installations. Subtracting their totals cannot tell us how many installations lack approval. [DOE Circular DC2026-08-0017](https://doe.gov.ph/circular-no-dc-2026-08-0017), issued 28 July 2026, sets conditions for zero-export solar and eligible micro-solar systems for own use. Neither satellite detections nor gaps in net-metering records establish legal compliance, wiring safety or status in other registries for any roof.
 
-## Five takeaways
+## City rankings depend on the measurement
 
-1. **The map points to where solar already is, not where it should be.** Valenzuela, Malabon, and Baras top the composite signal this quarter. The detection pipeline corroborates with high counts in Quezon City, Pasig, Taguig, and Antipolo. These are not exactly the same cities, because the two pipelines answer different questions at different resolutions: composite-signal-by-spectral-bands is city-aggregate, detection-counts-by-tile is per-building.
+1. **The two rankings use different units.** The city indicator combines changes in imagery and night lights. The detection layer counts image tiles that appear to show panels. See the [regional breakdown](/regions) for the survey coverage.
 2. **LGU permit friction is the under-reported story.** The same 520 kWp commercial rooftop costs about ₱153,000 in permit fees in one Rizal LGU and about ₱16,000 in a Laguna LGU. (Source: Power Philippines, citing solar-developer comparisons.) That kind of variance is the structural reason informal solar exists. The blame isn't all on Meralco.
 3. **The duck curve is forming in Luzon WESM data.** April 2026 generation charge hit ₱8.39/kWh, and supply tightness drove rates higher. Midday solar growth means real wholesale-price effects, while rooftop generation used on site and energy credited for export have different effects on the customer’s bill.
 4. **Correction added 4 December 2026: export credits and retail rates differ.** [Meralco’s net-metering guidance](https://www.meralco.com.ph/residential/energy-solutions/solar-and-renewables/solar-net-metering) distinguishes the retail price of electricity purchased from the grid from the applicable blended generation cost credited for eligible exports. The original full-retail premise does not support a cross-subsidy conclusion.
@@ -44,27 +42,27 @@ Two pipelines, two resolutions. **Detection pipeline**: 600x600 px Esri World Im
 - Aggregate Meralco counts come from public reports, not audited filings.
 - LGU friction table is hand-curated and small. Most cities are still "unverified."
 - The detection pipeline covers Greater Metro Manila; the full Meralco franchise (50 cities and municipalities) is not yet scanned at sub-tile resolution.
-- 87% of high-confidence detections not appearing on a prior public map is computed against OSM features tagged `generator:source=solar` within 200 m of the detected tile centroid; this is the same proximity convention used by DeepSolar (Stanford, 2018) and SPECTRUM (ICSC, 2025).
+- We checked OSM features tagged `generator:source=solar` within 200 m of each tile center. The comparison covers only this source and radius.
 
 ## What you can do with this
 
 - Use [/map](/map) to see your city's score relative to the franchise.
 - Use [/me](/me) to size your own roof against your LGU's permit cost and current Meralco rates.
-- Cite the data (CC-BY-4.0) for journalism, research, or advocacy. Cite as: SolarMap.PH (2026-Q2), https://github.com/xmpuspus/solar-map-ph.
+- Cite the data (CC-BY-4.0) for journalism, research, or advocacy. Cite [SolarMap.PH (2026-Q2)](https://github.com/xmpuspus/solar-map-ph).
 - Open a PR if you have verified LGU permit cost or delay data we don't have.
 - Open an issue if you spot a methodology error or a stale data joiner.
 
 ## References
 
-- ICSC: https://icsc.ngo
-- ICSC SPECTRUM solar mapper (2025): https://icsc.ngo/solar-mapper/
-- Manila Times, "A brewing solar controversy" (2026-05-07): https://www.manilatimes.net/2026/05/07/opinion/columns/a-brewing-solar-controversy/2337415
-- Inquirer Opinion, "Guerrilla solar installers in summer of discontent": https://opinion.inquirer.net/191526/guerrilla-solar-installers-in-summer-of-discontent
-- CleanTechnica (2026-05-04): https://cleantechnica.com/2026/05/04/guerilla-solar-installations-discovered-need-to-be-controlled-says-philippine-power-distributor/
-- Tribune (2026-05-07): https://tribune.net.ph/2026/05/07/meralco-seeks-crackdown-on-guerrilla-solar-installations
-- pv-magazine (2026-02-04): https://www.pv-magazine.com/2026/02/04/philippines-accelerates-permits-for-solar-net-metering/
-- Power Philippines, LGU permit friction: https://powerphilippines.com/inconsistent-lgu-permits-stalling-rooftop-solar-growth-expert-warns/
-- Power Philippines (2019), Meralco vs full-rate compensation: https://powerphilippines.com/meralco-junks-bid-for-full-rate-compensation-to-net-metering-customers-warns-of-higher-generation-cost-to-other-end-users/
-- DeepSolar (Stanford), the precedent: https://www.sciencedirect.com/science/article/pii/S2542435118305701
+- [ICSC](https://icsc.ngo)
+- [ICSC SPECTRUM solar mapper (2025)](https://icsc.ngo/solar-mapper/)
+- [Manila Times, "A brewing solar controversy" (2026-05-07)](https://www.manilatimes.net/2026/05/07/opinion/columns/a-brewing-solar-controversy/2337415)
+- [Inquirer Opinion, "Guerrilla solar installers in summer of discontent"](https://opinion.inquirer.net/191526/guerrilla-solar-installers-in-summer-of-discontent)
+- [CleanTechnica (2026-05-04)](https://cleantechnica.com/2026/05/04/guerilla-solar-installations-discovered-need-to-be-controlled-says-philippine-power-distributor/)
+- [Tribune (2026-05-07)](https://tribune.net.ph/2026/05/07/meralco-seeks-crackdown-on-guerrilla-solar-installations)
+- [pv-magazine (2026-02-04)](https://www.pv-magazine.com/2026/02/04/philippines-accelerates-permits-for-solar-net-metering/)
+- [Power Philippines, LGU permit friction](https://powerphilippines.com/inconsistent-lgu-permits-stalling-rooftop-solar-growth-expert-warns/)
+- [Power Philippines (2019), Meralco vs full-rate compensation](https://powerphilippines.com/meralco-junks-bid-for-full-rate-compensation-to-net-metering-customers-warns-of-higher-generation-cost-to-other-end-users/)
+- [DeepSolar (Stanford), the precedent](https://www.sciencedirect.com/science/article/pii/S2542435118305701)
 
 *Statistical indicators derived from public data (Esri World Imagery, OpenStreetMap, ESA, Microsoft, NOAA, NASA). Patterns may have legitimate explanations.*

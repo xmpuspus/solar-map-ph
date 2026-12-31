@@ -1,21 +1,7 @@
 ---
-// RoofLookup: address to roof score to savings.
-// Client-side flow:
-//   1. Geocode address via Nominatim (Filipino-only)
-//   2. Query Overpass for building polygons within 80m of point
-//   3. Pick the polygon containing the point, or the nearest by centroid
-//   4. Compute roof area (turf area), centroid, bbox
-//   5. Fetch a hi-res Esri tile centered on the building
-//   6. Render image + SVG polygon overlay
-//   7. Compute solar potential (bundled baseline adjusted for latitude), payback
-//   8. Compute roof score (area + irradiance + size relative to peers)
-//   9. Surface neighborhood context: distance to verified case studies,
-//      and the user's city's composite signal rank
-//  10. Surface LGU permit cost from the existing friction table
-//
-// The tariff, install cost and yield constants are NOT hardcoded here. They come
-// from public/data/tariff.json at build time, each with the month it was read,
-// and ride into the client script as a JSON block below. See src/data/tariff.ts.
+// Match a Philippine address to an OpenStreetMap footprint and estimate solar capacity.
+// Esri imagery and the published detection survey provide context. The dated
+// tariff, install cost and yield assumptions come from public/data/tariff.json.
 import BilledEnergy from "./BilledEnergy.astro";
 import { clientTariff } from "../data/tariff";
 ---
@@ -42,7 +28,7 @@ import { clientTariff } from "../data/tariff";
       />
       <ul
         id="roof-address-suggest"
-        role="listbox"
+        role="listbox" aria-label="Address suggestions"
         class="hidden absolute z-30 left-0 right-0 mt-1 max-h-72 overflow-y-auto bg-surface border border-ink-300 rounded-md shadow-lg"
       ></ul>
     </div>
@@ -62,11 +48,11 @@ import { clientTariff } from "../data/tariff";
       <input
         id="roof-bill"
         required
-        type="number"
+        type="number" inputmode="decimal"
         min="500"
         max="100000"
         value="8000"
-        step="100"
+        step="any"
         class="w-full border border-ink-300 rounded-md px-3 py-2 text-sm bg-surface font-mono tabular-nums"
       />
       <p class="text-xs text-ink-500">Enter an average month to set the annual spending limit.</p>
@@ -74,8 +60,8 @@ import { clientTariff } from "../data/tariff";
     <BilledEnergy id="roof-kwh" />
   </div>
   <div class="flex flex-wrap items-center gap-x-4 gap-y-2 justify-between">
-    <div class="flex items-center gap-3">
-      <button type="submit" id="roof-submit" disabled class="btn">Can I install solar? &rarr;</button>
+    <div class="flex flex-wrap items-center gap-3">
+      <button type="submit" id="roof-submit" disabled class="btn">Estimate roof capacity &rarr;</button>
       <button type="button" id="roof-geo" class="inline-flex items-center gap-1.5 min-h-[44px] text-xs font-mono uppercase tracking-wider text-accent-steel hover:text-ink-900 no-underline">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="10" r="3"/><path d="M12 2a8 8 0 0 0-8 8c0 5.25 8 12 8 12s8-6.75 8-12a8 8 0 0 0-8-8z"/></svg>
         use my location
@@ -83,7 +69,6 @@ import { clientTariff } from "../data/tariff";
     </div>
     <span id="roof-status" role="status" aria-live="polite" class="text-sm text-ink-500"></span>
   </div>
-  <a href="/me/" class="text-sm text-accent-steel">Use the city calculator with your own roof area instead</a>
   <noscript>Enable JavaScript to look up a roof.</noscript>
 </form>
 
@@ -91,6 +76,7 @@ import { clientTariff } from "../data/tariff";
 
 <script>
   import { citySurvey } from "../data/city-survey";
+  import { roofLimit } from "../data/planning";
   import { energySummary, noExportSummary } from "../data/no-export";
   const billedEnergy = document.getElementById("roof-kwh") as HTMLInputElement;
   import area from "@turf/area";
@@ -101,19 +87,17 @@ import { clientTariff } from "../data/tariff";
   type LatLon = { lat: number; lon: number; display_name: string };
   type Building = {
     osmId: number;
+    osmType: "way" | "relation";
     coords: number[][]; // outer ring as [lon, lat][]
     geojson: any;
     areaM2: number;
     center: [number, number];
     bboxM: { minLon: number; minLat: number; maxLon: number; maxLat: number };
-    buildingType: string | null;  // OSM building tag value
     isResidential: boolean;
-    isCommercial: boolean;
   };
 
   const RESIDENTIAL_TAGS = new Set(["residential", "house", "apartments", "detached", "semidetached_house", "terrace", "bungalow", "dormitory"]);
-  const COMMERCIAL_TAGS = new Set(["commercial", "retail", "supermarket", "mall", "office", "industrial", "warehouse", "factory", "cathedral", "church", "religious", "school", "hospital", "civic", "government", "stadium"]);
-  const RESIDENTIAL_AREA_CEILING_M2 = 500; // anything bigger is suspicious for residential
+
 
   // Dated inputs, read from the JSON block the Astro frontmatter emitted. The
   // source of truth is public/data/tariff.json, refreshed when Meralco posts a
@@ -129,6 +113,7 @@ import { clientTariff } from "../data/tariff";
     installHigh: number;
     installAsOfLabel: string;
     yieldKwhPerKwpPerYear: number;
+    performancePercent: number;
     netMeteringCapKw: number;
     duDecisionWorkingDays: number;
     netMeteringAsOfLabel: string;
@@ -140,8 +125,7 @@ import { clientTariff } from "../data/tariff";
   const INSTALL_COST_PHP_PER_KWP = TARIFF.installPhpPerKwp;
   const INSTALL_COST_LOW = TARIFF.installLow;
   const INSTALL_COST_HIGH = TARIFF.installHigh;
-  const NET_METERING_CAP_KW = TARIFF.netMeteringCapKw;
-  const KWP_PER_M2 = 0.15;
+
 
   const PH_KWH_PER_KWP_PER_YEAR = TARIFF.yieldKwhPerKwpPerYear;
 
@@ -268,20 +252,24 @@ import { clientTariff } from "../data/tariff";
     if (data?.remark || !Array.isArray(data?.elements)) throw new ServiceError("building service");
     const out: Building[] = [];
     for (const el of data.elements || []) {
-      let coords: number[][] | null = null;
-      if (el.type === "way" && el.geometry) {
-        coords = el.geometry.map((p: any) => [p.lon, p.lat]);
-      } else if (el.type === "relation" && el.members) {
-        const outer = el.members.find((m: any) => m.role === "outer" && m.geometry);
-        if (outer && outer.geometry) {
-          coords = outer.geometry.map((p: any) => [p.lon, p.lat]);
+      let ring: { lon: number; lat: number }[] | undefined;
+      if (el.type === "way" && Array.isArray(el.geometry)) {
+        ring = el.geometry;
+      } else if (el.type === "relation" && Array.isArray(el.members)) {
+        // A single closed outer member can be measured directly. Skip complex
+        // multipolygons instead of guessing their topology or filling holes.
+        const outers = el.members.filter((m: any) => m.role === "outer");
+        if (outers.length === 1 && !el.members.some((m: any) => m.role === "inner")) {
+          ring = outers[0].geometry;
         }
       }
-      if (!coords || coords.length < 4) continue;
-      // Close the ring if not already
-      if (coords[0][0] !== coords[coords.length - 1][0] || coords[0][1] !== coords[coords.length - 1][1]) {
-        coords.push(coords[0]);
-      }
+      if (!Number.isInteger(el.id) || !Array.isArray(ring) || ring.length < 4
+        || !ring.every(p => Number.isFinite(p?.lon) && Number.isFinite(p?.lat)
+          && Math.abs(p.lon) <= 180 && Math.abs(p.lat) <= 90)) continue;
+      const first = ring[0];
+      const last = ring[ring.length - 1];
+      if (first.lon !== last.lon || first.lat !== last.lat) continue;
+      const coords = ring.map(p => [p.lon, p.lat]);
       const geo = { type: "Feature" as const, geometry: { type: "Polygon" as const, coordinates: [coords] }, properties: {} };
       const a = area(geo as any);
       if (a < 12) continue; // skip tiny ones
@@ -291,9 +279,9 @@ import { clientTariff } from "../data/tariff";
       const tags = el.tags || {};
       const buildingType = tags.building && tags.building !== "yes" ? tags.building : (tags.amenity || tags.shop || null);
       const isResidential = !!buildingType && RESIDENTIAL_TAGS.has(buildingType);
-      const isCommercial = !!buildingType && COMMERCIAL_TAGS.has(buildingType);
       out.push({
         osmId: el.id,
+        osmType: el.type,
         coords,
         geojson: geo,
         areaM2: a,
@@ -304,9 +292,7 @@ import { clientTariff } from "../data/tariff";
           minLat: Math.min(...lats),
           maxLat: Math.max(...lats),
         },
-        buildingType,
         isResidential,
-        isCommercial,
       });
     }
     return out;
@@ -390,44 +376,12 @@ import { clientTariff } from "../data/tariff";
     return `M ${pts.join(" L ")} Z`;
   }
 
-  function estimateAnnualKwh(lat: number, kwp: number): number {
-    const adjust = 1 + (14.65 - lat) * 0.015;
-    return kwp * PH_KWH_PER_KWP_PER_YEAR * adjust;
-  }
-
   function fmtCurrency(n: number, compact = false): string {
     if (compact && n >= 1_000_000) return `₱${(n / 1_000_000).toFixed(2)}M`;
     if (compact && n >= 1000) return `₱${(n / 1000).toFixed(0)}K`;
     return `₱${Math.round(n).toLocaleString()}`;
   }
 
-  function roofScore(opts: { areaM2: number; lat: number; aspectRatio: number }): { score: number; breakdown: Record<string, number> } {
-    // 0-100, weighted from area + irradiance + shape proxy (compactness)
-    // area: 100 m² = 50, 200 m² = 70, 400 m² = 90, 800+ m² = 100
-    const areaScore = Math.min(100, 30 + 35 * Math.log10(Math.max(20, opts.areaM2) / 50));
-    // irradiance: lat 14-16 in PH all good; small adjustment
-    const irrScore = 70 + (14.65 - opts.lat) * 1.5;
-    // aspect: too narrow = bad; ~1:1 to 1:3 ideal
-    const aspectPenalty = Math.max(0, opts.aspectRatio - 3) * 5;
-    const aspectScore = Math.max(40, 90 - aspectPenalty);
-    const composite = Math.round(0.5 * areaScore + 0.3 * irrScore + 0.2 * aspectScore);
-    return {
-      score: Math.max(0, Math.min(100, composite)),
-      breakdown: {
-        area: Math.round(areaScore),
-        irradiance: Math.round(irrScore),
-        shape: Math.round(aspectScore),
-      },
-    };
-  }
-
-  function bandFromScore(score: number): { label: string; color: string; advice: string } {
-    if (score >= 80) return { label: "excellent", color: "text-accent-steel font-semibold", advice: "Strong fit for solar. Worth getting quotes." };
-    if (score >= 65) return { label: "good", color: "text-accent-steel", advice: "Check orientation, shading and daytime demand with an installer." };
-    if (score >= 50) return { label: "fair", color: "text-ink-700", advice: "Possible, but check roof orientation and shading first." };
-    if (score >= 35) return { label: "limited", color: "text-accent-coral-dark", advice: "Constrained by size or shading. Consider a smaller system or efficiency upgrades first." };
-    return { label: "poor fit", color: "text-accent-coral-dark font-semibold", advice: "Ask an installer to check the usable area and shading." };
-  }
 
   // Cache loaded JSON for the session so a 2nd/3rd lookup doesn't re-fetch and
   // re-parse the same multi-MB GeoJSON. Failed loads aren't cached (so a
@@ -452,33 +406,11 @@ import { clientTariff } from "../data/tariff";
 
   type CaseStudy = { id: string; city: string; province: string; lat: number; lon: number; area_m2: number; kwp_equiv: number; image_path: string; note: string };
   type Detection = { lat: number; lon: number; score: number; tier: "high" | "candidate"; tile_id: string; distanceKm: number };
-  type SaturationCell = {
-    cellLat: number;
-    cellLon: number;
-    nPanelsHigh: number;
-    nPanelsCandidate: number;
-    nBuildingsSolar: number;
-    sumKwpInstalled: number;
-    tier: "early" | "growing" | "saturated";
-  };
-
-  type VerdictKind =
-    | "yes-pioneer"
-    | "yes-normal"
-    | "yes-saturated"
-    | "already-has"
-    | "too-small"
-    | "commercial"
-    | "outside-franchise";
-  type VerdictTone = "go" | "caution" | "stop" | "info";
-  type VerdictBullet = { kind: "size" | "money" | "neighborhood" | "alert"; text: string };
-  type Verdict = {
-    kind: VerdictKind;
-    tone: VerdictTone;
-    headline: string;
-    subhead: string;
-    bullets: VerdictBullet[];
-    nextSteps: { label: string; href: string }[];
+  type SurveyCell = {
+    highTiles: number;
+    candidateTiles: number;
+    estimatedKwp: number;
+    generatedDate: string | null;
   };
   type PerBuildingDetection = {
     osmId: number;
@@ -513,26 +445,22 @@ import { clientTariff } from "../data/tariff";
     return out;
   }
 
-  async function saturationCellAt(lon: number, lat: number): Promise<SaturationCell | null> {
+  async function surveyCellAt(lon: number, lat: number): Promise<SurveyCell | null> {
     const fc = await loadJson("/data/solar_saturation_ncr.geojson");
-    if (!fc?.features) return null;
-    const pt = { type: "Point", coordinates: [lon, lat] } as any;
-    for (const f of fc.features) {
-      if (booleanPointInPolygon(pt, f as any)) {
-        const p = f.properties ?? {};
-        return {
-          cellLat: p.cell_lat,
-          cellLon: p.cell_lon,
-          nPanelsHigh: p.n_panels_high ?? 0,
-          nPanelsCandidate: p.n_panels_candidate ?? 0,
-          nBuildingsSolar: p.n_buildings_solar ?? 0,
-          sumKwpInstalled: p.sum_kwp_installed ?? 0,
-          tier: p.tier ?? "early",
-        };
-      }
+    if (!Array.isArray(fc?.features)) return null;
+    const point = { type: "Point", coordinates: [lon, lat] } as any;
+    for (const feature of fc.features) {
+      if (feature?.geometry?.type !== "Polygon" || !booleanPointInPolygon(point, feature)) continue;
+      const { n_panels_high: highTiles, n_panels_candidate: candidateTiles, sum_kwp_installed: estimatedKwp } = feature.properties ?? {};
+      if (!Number.isInteger(highTiles) || highTiles < 0 || !Number.isInteger(candidateTiles) || candidateTiles < 0
+        || !Number.isFinite(estimatedKwp) || estimatedKwp < 0) return null;
+      const generated = fc._meta?.generated_utc;
+      const generatedDate = typeof generated === "string" && /^\d{4}-\d{2}-\d{2}T/.test(generated)
+        ? generated.slice(0, 10) : null;
+      return { highTiles, candidateTiles, estimatedKwp, generatedDate };
     }
     return null;
-  }
+  };
 
   async function perBuildingDetectionsByOsmId(): Promise<Map<number, PerBuildingDetection[]>> {
     const fc = await loadJson("/data/per_building_solar_ncr.geojson");
@@ -564,12 +492,11 @@ import { clientTariff } from "../data/tariff";
   async function neighborhoodContext(point: [number, number]) {
     // All independent loads in one parallel batch, no waterfall. The franchise
     // polygons and city counts used to be awaited sequentially after this.
-    const [caseDoc, manifest, detections, perBuildingMap, saturation, cities, counts] = await Promise.all([
+    const [caseDoc, detections, perBuildingMap, surveyCell, cities, counts] = await Promise.all([
       loadJson("/data/case_studies.json"),
-      loadJson("/data/manifest.json"),
       nearbyDetections(point, 1.5),
       perBuildingDetectionsByOsmId(),
-      saturationCellAt(point[0], point[1]),
+      surveyCellAt(point[0], point[1]),
       loadJson("/data/franchise_cities_polygons.geojson"),
       loadJson("/data/city_detection_counts.json"),
     ]);
@@ -587,7 +514,7 @@ import { clientTariff } from "../data/tariff";
     let cityProvince: string | null = null;
     // Use the franchise polygons to find the city the address falls inside,
     // then look up detection counts from the clf_v4 survey.
-    if (cities?.features && Array.isArray(counts?.rows)) {
+    if (Array.isArray(cities?.features)) {
       const containing = cities.features.find((f: any) => {
         const polys = f.geometry.type === "Polygon" ? [f.geometry.coordinates] : f.geometry.coordinates;
         return polys.some((poly: number[][][]) => booleanPointInPolygon({ type: "Point", coordinates: point } as any, { type: "Feature", geometry: { type: "Polygon", coordinates: poly } } as any));
@@ -599,7 +526,7 @@ import { clientTariff } from "../data/tariff";
       }
     }
     const survey = citySurvey(counts, cityComposite?.city ?? null);
-    return { survey, nearestCases: enriched.slice(0, 3), cityComposite, cityProvince, detections, perBuildingMap, saturation };
+    return { survey, nearestCases: enriched.slice(0, 3), cityComposite, cityProvince, detections, perBuildingMap, surveyCell };
   }
 
   type LguInfo = {
@@ -635,166 +562,6 @@ import { clientTariff } from "../data/tariff";
     };
   }
 
-  function aspectRatioOf(building: Building): number {
-    const dLon = building.bboxM.maxLon - building.bboxM.minLon;
-    const dLat = building.bboxM.maxLat - building.bboxM.minLat;
-    const cLat = (building.bboxM.minLat + building.bboxM.maxLat) / 2;
-    const widthM = dLon * 111000 * Math.cos((cLat * Math.PI) / 180);
-    const heightM = dLat * 111000;
-    return Math.max(widthM, heightM) / Math.max(0.1, Math.min(widthM, heightM));
-  }
-
-  // Decision tree for the headline verdict. Order matters: earlier checks
-  // dominate later ones (e.g., "already has solar" wins over saturation tier).
-  function computeVerdict(args: {
-    building: Building;
-    usableRoofM2: number;
-    kwp: number;
-    detectedSolar: any | null;
-    saturation: SaturationCell | null;
-    cityComposite: any | null;
-  }): Verdict {
-    const { building, usableRoofM2, kwp, detectedSolar, saturation, cityComposite } = args;
-
-    const fmtKwp = (n: number) => n.toFixed(1) + " kWp";
-
-    // Footprint thresholds select sizing guidance only.
-    const RES_AREA_FLOOR_M2 = 25;
-    const RES_AREA_CEILING_M2 = 500;
-
-    // 1) Already has solar, the highest-priority case. Don't quote NEW-install savings.
-    if (detectedSolar && detectedSolar.n > 0) {
-      return {
-        kind: "already-has",
-        tone: "info",
-        headline: "Heads up: this building already has solar.",
-        subhead: `Our satellite scan found ${detectedSolar.n} panel polygon${detectedSolar.n > 1 ? "s" : ""} on this OSM building, totaling roughly ${fmtKwp(detectedSolar.kwp)} installed. Top match confidence ${(detectedSolar.confidence * 100).toFixed(0)}%.`,
-        bullets: [
-          { kind: "size", text: `If this is your home, the roof-area scenario below assumes a new installation.` },
-          { kind: "alert", text: `If this isn't yours, the satellite may be looking at a neighbor; OSM building outlines aren't always precise.` },
-          { kind: "money", text: `For export credits, confirm net-metering approval with Meralco. A system designed solely for own use follows separate zero-export requirements.` },
-        ],
-        nextSteps: [
-          { label: "Why registration matters", href: "/safety#reg" },
-        ],
-      };
-    }
-
-    // 2) Large footprint: distinguish potential panel capacity from the proposed design.
-    if (building.areaM2 > RES_AREA_CEILING_M2) {
-      return {
-        kind: "commercial",
-        tone: "info",
-        headline: "This is a large mapped footprint.",
-        subhead: `At ${Math.round(building.areaM2)} m², the full roof may be much larger than the installation you need.`,
-        bullets: [
-          { kind: "size", text: `The roof-area scenario is about ${fmtKwp(kwp)}. Ask an installer to size the proposed system for your usage.` },
-          { kind: "money", text: `Meralco net metering has a ${NET_METERING_CAP_KW} kW eligibility ceiling per qualified small generation entity.` },
-          { kind: "alert", text: `Confirm the appropriate arrangement with the utility based on the design, ownership and whether you intend to export.` },
-        ],
-        nextSteps: [
-          { label: "Read the safety primer", href: "/safety" },
-        ],
-      };
-    }
-
-    // 3) Roof too small, so be honest, don't sell solar that won't pay back.
-    if (usableRoofM2 < RES_AREA_FLOOR_M2) {
-      return {
-        kind: "too-small",
-        tone: "stop",
-        headline: "The mapped roof has limited space for panels.",
-        subhead: `Only ${Math.round(usableRoofM2)} m² of usable roof. Below ~25 m², the inverter cost alone makes the math hard.`,
-        bullets: [
-          { kind: "size", text: `Maximum system: ${fmtKwp(kwp)} (a typical PH home is 3-8 kWp).` },
-          { kind: "money", text: `A smaller roof limits generation. Compare a site-specific quote with daytime electricity use.` },
-          { kind: "alert", text: `A site assessment can confirm usable roof area.` },
-        ],
-        nextSteps: [
-          { label: "Try another address" , href: "#roof-form" },
-        ],
-      };
-    }
-
-    // 4) Outside Meralco franchise: solar still works but rules differ.
-    if (!cityComposite) {
-      return {
-        kind: "outside-franchise",
-        tone: "go",
-        headline: `Local tariff coverage is unverified here.`,
-        subhead: `Check the applicable rate and net-metering rules with your electricity provider.`,
-        bullets: [
-          { kind: "size", text: `Roof can fit a ${fmtKwp(kwp)} system on ${Math.round(usableRoofM2)} m² of usable roof.` },
-          { kind: "money", text: `Check your local tariff before estimating bill reductions.` },
-          { kind: "neighborhood", text: `Confirm net-metering rules with your local coop before signing with an installer.` },
-        ],
-        nextSteps: [
-          { label: "Safe installation checklist", href: "/safety#checklist" },
-        ],
-      };
-    }
-
-    // 5-7) Tier-based variants for franchise-area roofs that pass the size gate.
-    const tier = saturation?.tier ?? "early";
-    const moneyText = "Ask your installer to compare hourly generation with your daytime electricity use.";
-    const sizeText = `${Math.round(usableRoofM2)} m² of usable roof, fits ${fmtKwp(kwp)}.`;
-
-    if (tier === "saturated") {
-      const nHigh = saturation?.nPanelsHigh ?? 0;
-      const sumKwp = saturation?.sumKwpInstalled ?? 0;
-      return {
-        kind: "yes-saturated",
-        tone: "caution",
-        headline: "Yes, but request a hosting-capacity check before you size the system.",
-        subhead: `Your block is solar-dense. Without a hosting-capacity check, your installer might oversize and your application could be downsized or delayed by Meralco engineering review.`,
-        bullets: [
-          { kind: "neighborhood", text: `${nHigh} confirmed install${nHigh === 1 ? "" : "s"} and ~${Math.round(sumKwp)} kWp already within 300m of you.` },
-          { kind: "size", text: sizeText },
-          { kind: "money", text: moneyText + " Skip the check, and the system you actually get approved may be smaller than this." },
-        ],
-        nextSteps: [
-          { label: "Why this matters", href: "/safety#why" },
-          { label: "Safe installation checklist", href: "/safety#checklist" },
-        ],
-      };
-    }
-
-    if (tier === "growing") {
-      const nHigh = saturation?.nPanelsHigh ?? 0;
-      const sumKwp = saturation?.sumKwpInstalled ?? 0;
-      return {
-        kind: "yes-normal",
-        tone: "go",
-        headline: `This roof may have room for solar.`,
-        subhead: `Your block is in the growing-adoption zone. Ask the utility to assess your proposed connection and equipment.`,
-        bullets: [
-          { kind: "size", text: sizeText },
-          { kind: "money", text: moneyText },
-          { kind: "neighborhood", text: `${nHigh} confirmed install${nHigh === 1 ? "" : "s"} in 300m and ~${Math.round(sumKwp)} kWp installed. You'll be one of several reviewed this quarter.` },
-        ],
-        nextSteps: [
-          { label: "Safe installation checklist", href: "/safety#checklist" },
-        ],
-      };
-    }
-
-    // early / pioneer
-    const nHigh = saturation?.nPanelsHigh ?? 0;
-    return {
-      kind: "yes-pioneer",
-      tone: "go",
-      headline: `Yes, and you'd be one of the first in your block.`,
-      subhead: `Ask your utility to confirm local hosting capacity before choosing a system size.`,
-      bullets: [
-        { kind: "size", text: sizeText },
-        { kind: "money", text: moneyText },
-        { kind: "neighborhood", text: nHigh === 0 ? "No confirmed solar installs visible within 300m of you. You'd be a pioneer." : `Only ${nHigh} confirmed install${nHigh === 1 ? "" : "s"} within 300m. You'd be among the first.` },
-      ],
-      nextSteps: [
-        { label: "Safe installation checklist", href: "/safety#checklist" },
-      ],
-    };
-  }
 
   async function run(version: number, opts: { address: string; bill: number; presetGeo?: LatLon }) {
     status.textContent = "Finding your address...";
@@ -809,7 +576,7 @@ import { clientTariff } from "../data/tariff";
       if (version !== lookupVersion) return;
     }
     if (!geo) {
-      status.textContent = "Couldn't find that address. Try a chip below the field, or type a nearby landmark and pick from the dropdown.";
+      offerManualEstimate("We could not find that address. Try a nearby landmark, or ", opts.bill);
       return;
     }
     status.textContent = "Looking for your building from OpenStreetMap...";
@@ -822,35 +589,26 @@ import { clientTariff } from "../data/tariff";
       const wider = await fetchBuildings(geo.lat, geo.lon, 200, outlineDeadline);
       if (version !== lookupVersion) return;
       if (!wider.length) {
-        status.textContent = "No building footprints near that address in OSM. Tip: try a more specific street name or a nearby landmark.";
+        offerManualEstimate("No usable OpenStreetMap footprint near that address. Try a more specific address, or ", opts.bill);
         return;
       }
       buildings.push(...wider);
     }
     const building = pickBuilding([geo.lon, geo.lat], buildings);
     if (!building) {
-      status.textContent = "Couldn't pick a single building. Try a more specific address.";
+      offerManualEstimate("We could not match a building. Try a more specific address, or ", opts.bill);
       return;
     }
-    status.textContent = "Measuring your roof and pulling satellite imagery...";
-
     const bbox = paddedBbox(building, 50);
     const sizePx = 600;
     const imgUrl = esriExportUrl(bbox, sizePx);
-    // Fallback: wider zoom (more padding), a different Esri cache region, often
-    // succeeds when the tighter bbox returns blank.
     const imgUrlFallback = esriExportUrl(paddedBbox(building, 200), sizePx);
     const polygonPath = projectToImage(building.coords, bbox, sizePx);
 
-    status.textContent = "Running solar math...";
-    const aspectR = aspectRatioOf(building);
-    const score = roofScore({ areaM2: building.areaM2, lat: geo.lat, aspectRatio: aspectR });
-    const band = bandFromScore(score.score);
-
+    status.textContent = "Estimating solar capacity...";
     // Use 80% of roof for panels (gaps between rows, walkable space, gutters)
-    const usableRoofM2 = building.areaM2 * 0.8;
-    const kwp = Math.round(usableRoofM2 * KWP_PER_M2 * 10) / 10;
-    const annualKwh = estimateAnnualKwh(geo.lat, kwp);
+    const kwp = roofLimit(building.areaM2);
+    const annualKwh = kwp * PH_KWH_PER_KWP_PER_YEAR;
     const installCost = kwp * INSTALL_COST_PHP_PER_KWP;
 
     status.textContent = "Looking up your neighborhood and LGU...";
@@ -859,60 +617,17 @@ import { clientTariff } from "../data/tariff";
     const lgu = await lguPermit(ctx.cityComposite?.city ?? null, ctx.cityProvince);
     if (version !== lookupVersion) return;
 
-    // Per-building solar match: did our v2.1 panel-segmentation pipeline place
-    // a panel polygon on THIS building?
-    const buildingPanels = ctx.perBuildingMap.get(building.osmId) ?? [];
-    const totalPanelM2 = buildingPanels.reduce((s, p) => s + p.panelAreaM2, 0);
-    const totalKwpDetected = buildingPanels.reduce((s, p) => s + p.kwpEstimate, 0);
-    const maxConf = buildingPanels.reduce((m, p) => Math.max(m, p.confidence), 0);
-    const detectedSolar = buildingPanels.length > 0
-      ? {
-          n: buildingPanels.length,
-          panelAreaM2: totalPanelM2,
-          kwp: totalKwpDetected,
-          confidence: maxConf,
-          tileId: buildingPanels[0]?.tile_id ?? "",
-          // Center the thumbnail on the building, not on the panel polygon corner.
-          // building.center is the OSM polygon centroid (turf.centroid).
-          tileLat: building.center[1],
-          tileLon: building.center[0],
-        }
-      : null;
+    // The published panel layer keys its features by OSM way ID.
+    const buildingPanels = building.osmType === "way" ? ctx.perBuildingMap.get(building.osmId) ?? [] : [];
+    const detectedSolar = buildingPanels.length ? {
+      count: buildingPanels.length,
+      estimatedKwp: buildingPanels.reduce((sum, panel) => sum + panel.kwpEstimate, 0),
+    } : null;
 
-    // Build context warnings. Only warn when the matched footprint is at a
-    // scale that produces unrealistic residential numbers. Building-type
-    // tags alone (e.g. "school" tagged on a small classroom building) over-
-    // warn and confuse users on perfectly fine residential queries.
-    const warnings: { kind: "info" | "warn"; text: string }[] = [];
-    if (building.areaM2 > RESIDENTIAL_AREA_CEILING_M2) {
-      warnings.push({
-        kind: "warn",
-        text: building.isCommercial
-          ? `We matched a <strong>${building.buildingType}</strong> (${Math.round(building.areaM2)} m²) at this address. The numbers below are at THAT building's scale, not a typical home. For your own house, type your specific street name and number.`
-          : `The matched building is unusually large (${Math.round(building.areaM2)} m²). If this isn't your home, try a more specific street and number.`,
-      });
-    }
-    if (!ctx.cityComposite) {
-      warnings.push({
-        kind: "info",
-        text: `No matching franchise survey data were found. The yield estimate uses the bundled baseline. Local tariff data are unavailable.`,
-      });
-    }
-
-    // Compute the headline verdict: a binary "can I install solar here?" answer
-    // grounded in roof size, neighborhood saturation, existing detected solar,
-    // building scale, and franchise status. The verdict folds these signals
-    // into one decisive answer so the user doesn't have to integrate a roof
-    // score, a saturation tier, and a payback number on their own.
-    const verdict = computeVerdict({
-      building,
-      usableRoofM2,
-      kwp,
-      detectedSolar,
-      saturation: ctx.saturation,
-      cityComposite: ctx.cityComposite,
-    });
-
+    const containsPoint = booleanPointInPolygon(
+      { type: "Point", coordinates: [geo.lon, geo.lat] } as any,
+      building.geojson,
+    );
     status.textContent = "";
     render({
       address: geo.display_name,
@@ -924,9 +639,7 @@ import { clientTariff } from "../data/tariff";
       imgUrlFallback,
       polygonPath,
       sizePx,
-      score: score.score,
-      breakdown: score.breakdown,
-      band,
+
       kwp,
       annualKwh,
       installCost,
@@ -936,10 +649,9 @@ import { clientTariff } from "../data/tariff";
       cityComposite: ctx.cityComposite,
       survey: ctx.survey,
       lgu,
-      warnings,
+      containsPoint,
       detectedSolar,
-      saturation: ctx.saturation,
-      verdict,
+      surveyCell: ctx.surveyCell,
     });
   }
 
@@ -960,14 +672,7 @@ import { clientTariff } from "../data/tariff";
   function render(r: any) {
     const root = document.getElementById("roof-results")!;
     root.classList.remove("hidden");
-    const warningsHtml = (r.warnings || [])
-      .map((w: any) => {
-        const tone = w.kind === "warn"
-          ? "border-l-4 border-accent-coral bg-accent-coral/5"
-          : "border-l-4 border-accent-steel bg-accent-steel/5";
-        return `<div class="${tone} px-4 py-3 mb-3 text-sm text-ink-700 leading-relaxed">${w.text}</div>`;
-      })
-      .join("");
+
     const cases = (r.cases || []).map((c: any) => `
       <a href="/map?city=${encodeURIComponent(c.city.toLowerCase().replace(/[^a-z0-9]+/g, "-"))}" class="block group no-underline">
         <div class="aspect-square overflow-hidden bg-ink-300/10">
@@ -978,110 +683,63 @@ import { clientTariff } from "../data/tariff";
       </a>
     `).join("");
 
-    // Hero verdict: the first thing the user sees. Replaces score-first framing.
-    const v = r.verdict as Verdict;
-    const verdictToneClass: Record<VerdictTone, string> = {
-      go: "border-green-500 bg-green-50",
-      caution: "border-amber-500 bg-amber-50",
-      stop: "border-red-500 bg-red-50",
-      info: "border-accent-steel bg-accent-steel/5",
-    };
-    const verdictHeadlineClass: Record<VerdictTone, string> = {
-      go: "text-green-900",
-      caution: "text-amber-900",
-      stop: "text-red-900",
-      info: "text-ink-900",
-    };
-    const verdictBulletIcon: Record<VerdictBullet["kind"], string> = {
-      size: "roof",
-      money: "₱",
-      neighborhood: "block",
-      alert: "!",
-    };
-    const verdictHtml = `
-      <div class="border-l-4 ${verdictToneClass[v.tone]} px-6 py-6 mb-6">
-        <p class="text-xs uppercase tracking-[0.2em] font-mono opacity-60 mb-2 ${verdictHeadlineClass[v.tone]}">verdict</p>
-        <h2 class="text-2xl md:text-3xl leading-tight font-semibold mb-3 ${verdictHeadlineClass[v.tone]}">${v.headline}</h2>
-        <p class="text-base text-ink-700 leading-relaxed mb-4">${v.subhead}</p>
-        <ul class="grid gap-2 mb-4">
-          ${v.bullets.map((b) => `
-            <li class="flex items-start gap-3 text-sm text-ink-700 leading-snug">
-              <span class="inline-flex items-center justify-center min-w-[3.25rem] h-6 px-2 text-[10px] font-mono uppercase tracking-wider bg-ink-900 text-paper">${verdictBulletIcon[b.kind]}</span>
-              <span>${b.text}</span>
-            </li>
-          `).join("")}
-        </ul>
-        ${v.nextSteps.length > 0 ? `
-          <div class="flex flex-wrap gap-3 pt-2 border-t border-ink-300/30">
-            ${v.nextSteps.map((s) => `
-              <a href="${s.href}" class="text-xs font-mono uppercase tracking-wider no-underline ${verdictHeadlineClass[v.tone]} hover:underline underline-offset-4">${s.label} &rarr;</a>
-            `).join("")}
-          </div>
-        ` : ""}
-      </div>`;
-
-    // Below-the-verdict saturation strip: just the granular 300m stats, since
-    // the verdict already delivered the interpretation.
-    const sat = r.saturation as SaturationCell | null;
-    const saturationHtml = sat
-      ? `
-      <div class="bg-paper-alt border border-ink-300/40 px-4 py-3 mb-4 flex flex-wrap items-baseline gap-x-6 gap-y-1 text-sm">
-        <span class="text-xs uppercase tracking-wider font-mono text-ink-500">300m around your address</span>
-        <span class="font-mono tabular-nums text-ink-900"><strong>${sat.nPanelsHigh}</strong> confirmed installs</span>
-        <span class="font-mono tabular-nums text-ink-700">${sat.nPanelsCandidate} candidate signals</span>
-        <span class="font-mono tabular-nums text-ink-700">${sat.sumKwpInstalled.toFixed(0)} kWp installed</span>
-        <a href="/safety" class="text-xs font-mono uppercase tracking-wider no-underline text-accent-steel hover:underline ml-auto">how we measure &rarr;</a>
-      </div>`
-      : "";
+    const cell = r.surveyCell as SurveyCell | null;
+    const surveyHtml = cell
+      ? `<p class="text-sm text-ink-700"><strong>${cell.highTiles}</strong> high-confidence image tile${cell.highTiles === 1 ? "" : "s"}, <strong>${cell.candidateTiles}</strong> candidate tile${cell.candidateTiles === 1 ? "" : "s"},
+          and <strong>${cell.estimatedKwp.toLocaleString("en-PH")} kWp</strong> estimated from mapped panel polygons.</p>
+         <p class="text-xs text-ink-500 mt-2">Counts use a 300 m radius around the center of the 240 m survey cell.${cell.generatedDate ? ` Index generated <time datetime="${cell.generatedDate}">${cell.generatedDate}</time>.` : ""}</p>`
+      : `<p class="text-sm text-ink-700">Neighborhood counts are unavailable for this location. The published index omits empty cells and covers selected Greater Metro Manila areas.</p>`;
+    const plannerHref = compareHref(r.monthlyBill, r.building.areaM2);
+    const osmLink = `https://www.openstreetmap.org/${r.building.osmType}/${r.building.osmId}`;
 
     root.innerHTML = `
       <div class="flex flex-wrap gap-2 mb-4 justify-end print:hidden">
         ${r.shareAddress ? `<button id="roof-copy" type="button" class="inline-flex items-center gap-1.5 text-xs font-mono uppercase tracking-wider border border-ink-300 px-3 min-h-[40px] hover:bg-paper-alt text-ink-700">copy link including this address</button>` : ""}
         <button id="roof-print" type="button" class="inline-flex items-center gap-1.5 text-xs font-mono uppercase tracking-wider border border-ink-300 px-3 min-h-[40px] hover:bg-paper-alt text-ink-700">print / save pdf</button>
       </div>
-      ${verdictHtml}
-      ${saturationHtml}
-      ${warningsHtml}
+      <div class="border-l-4 border-accent-steel bg-accent-steel/5 px-5 py-5 mb-6">
+        <h2 class="text-2xl md:text-3xl leading-tight font-semibold mb-2">${r.kwp.toFixed(1)} kWp roof-area estimate</h2>
+        <p class="text-sm text-ink-700 leading-relaxed mb-4">${r.containsPoint ? "The search point falls inside the mapped building footprint." : "We matched a footprint near the search point. Check that the outlined building is yours."}
+          ${r.building.areaM2 > 500 ? "This is a large footprint. Compare a smaller system sized to your electricity use." : ""}</p>
+        <a href="${plannerHref}" class="btn print:hidden">Compare system sizes and quotes</a>
+      </div>
+
       <div class="grid gap-6 md:grid-cols-[1.3fr_1fr] mb-8">
         <div class="border border-ink-300/40 bg-surface">
           <div class="relative aspect-square overflow-hidden bg-ink-300/10">
-            <div class="absolute inset-0 flex items-center justify-center text-xs text-ink-500 font-mono">loading imagery…</div>
-            <img src="${r.imgUrl}" alt="Satellite view of the roof at ${escapeHtml(r.address)}" class="absolute inset-0 w-full h-full object-cover" loading="eager" onerror="this.onerror=null;this.src='${r.imgUrlFallback || r.imgUrl}';this.classList.add('opacity-90')" />
-            <svg viewBox="0 0 ${r.sizePx} ${r.sizePx}" preserveAspectRatio="none" class="absolute inset-0 w-full h-full pointer-events-none">
-              <path d="${r.polygonPath}" fill="none" stroke="#d97757" stroke-width="3" stroke-linejoin="round" />
-              <path d="${r.polygonPath}" fill="#d97757" fill-opacity="0.15" />
+            <p id="roof-imagery-status" class="absolute inset-0 flex items-center justify-center p-4 text-center text-sm text-ink-500" role="status">Loading satellite imagery…</p>
+            <img id="roof-image" alt="Satellite view of the roof at ${escapeHtml(r.address)}" class="hidden absolute inset-0 w-full h-full object-cover" />
+            <svg id="roof-overlay" aria-hidden="true" viewBox="0 0 ${r.sizePx} ${r.sizePx}" preserveAspectRatio="none" class="hidden absolute inset-0 w-full h-full pointer-events-none">
+              <path d="${r.polygonPath}" fill="#d97757" fill-opacity="0.15" stroke="#d97757" stroke-width="3" stroke-linejoin="round" />
             </svg>
+
             <div class="absolute top-2 left-2 bg-surface/95 px-2.5 py-1 text-[10px] font-mono uppercase tracking-wider text-ink-700">
-              your roof · Esri World Imagery
+              Esri World Imagery
             </div>
           </div>
           <p class="text-xs text-ink-500 px-3 py-2 leading-relaxed">${escapeHtml(r.address)}</p>
+          <p id="roof-imagery-note" class="text-xs text-ink-500 px-3 pb-3 leading-relaxed">Orange marks the mapped footprint.</p>
         </div>
 
         <div class="flex flex-col gap-3">
           <div class="border border-ink-300/40 bg-surface p-5">
-            <p class="text-xs uppercase tracking-wider text-ink-500 font-mono mb-2">roof score</p>
-            <div class="flex items-baseline gap-3">
-              <span class="text-6xl font-mono font-semibold tabular-nums leading-none text-ink-900">${r.score}</span>
-              <span class="text-ink-500 text-xs">/100</span>
-            </div>
-            <p class="${r.band.color} mt-1.5 text-base">${r.band.label}</p>
-            <p class="text-sm text-ink-700 mt-3 leading-snug">${r.band.advice}</p>
-            <dl class="grid grid-cols-3 gap-2 mt-4 text-[11px] font-mono tabular-nums">
-              <div><dt class="text-ink-500">size</dt><dd class="text-ink-900">${r.breakdown.area}</dd></div>
-              <div><dt class="text-ink-500">sun</dt><dd class="text-ink-900">${r.breakdown.irradiance}</dd></div>
-              <div><dt class="text-ink-500">shape</dt><dd class="text-ink-900">${r.breakdown.shape}</dd></div>
+            <h3 class="text-sm font-semibold text-ink-900 mb-3">OpenStreetMap footprint</h3>
+            <dl class="grid grid-cols-2 gap-y-1 gap-x-4 text-sm tabular-nums">
+              <dt class="text-ink-500">Mapped area</dt><dd class="text-right font-mono text-ink-900">${Math.round(r.building.areaM2)} m²</dd>
+              <dt class="text-ink-500">Assumed usable (80%)</dt><dd class="text-right font-mono text-ink-900">${Math.round(r.building.areaM2 * 0.8)} m²</dd>
+              <dt class="text-ink-500">Scenario capacity</dt><dd class="text-right font-mono text-ink-900">${r.kwp.toFixed(1)} kWp</dd>
             </dl>
+            <p class="text-xs text-ink-500 leading-relaxed mt-3">The outline measures the building from above. A site visit is needed to check slope, shade, obstructions, setbacks and structural condition.</p>
+            <a href="${osmLink}" class="inline-block text-xs text-accent-steel mt-3">View the building outline in OpenStreetMap</a>
           </div>
 
-          <div class="border border-ink-300/40 bg-surface p-5">
-            <p class="text-xs uppercase tracking-wider text-ink-500 font-mono mb-2">your roof</p>
-            <dl class="grid grid-cols-2 gap-y-1 gap-x-4 text-sm font-mono tabular-nums">
-              <dt class="text-ink-500">area</dt><dd class="text-right text-ink-900">${Math.round(r.building.areaM2)} m²</dd>
-              <dt class="text-ink-500">usable</dt><dd class="text-right text-ink-900">${Math.round(r.building.areaM2 * 0.8)} m²</dd>
-              <dt class="text-ink-500">max system</dt><dd class="text-right text-ink-900">${r.kwp.toFixed(1)} kWp</dd>
-            </dl>
-          </div>
+          ${r.detectedSolar ? `<div class="border border-ink-300/40 bg-surface p-5">
+            <h3 class="text-sm font-semibold text-ink-900 mb-2">Panel shapes matched to this outline</h3>
+            <p class="text-sm text-ink-700">The survey matched ${r.detectedSolar.count} panel outline${r.detectedSolar.count === 1 ? "" : "s"}
+              to this building, with an estimated total of ${r.detectedSolar.estimatedKwp.toFixed(1)} kWp.
+              Check the current roof before treating the area estimate as space for new panels.</p>
+          </div>` : ""}
+
 
           <details class="border border-ink-300/40 bg-surface p-5 group">
             <summary class="list-none cursor-pointer flex items-center justify-between text-xs uppercase tracking-wider text-ink-500 font-mono [&::-webkit-details-marker]:hidden"><span>on your application packet, 5 items</span><span class="text-ink-300 group-open:rotate-180 transition-transform" aria-hidden="true">▾</span></summary>
@@ -1100,7 +758,7 @@ import { clientTariff } from "../data/tariff";
 
       <div class="border border-ink-300/40 bg-surface p-6 md:p-8 mb-8">
         <p class="text-xs uppercase tracking-wider text-ink-500 font-mono mb-3">if you went solar</p>
-        <p>${noExportSummary(r.annualKwh, r.cityComposite ? MERALCO_RATE_PHP_PER_KWH : 0, r.monthlyBill)}</p>
+        <p>${noExportSummary(r.annualKwh, r.cityComposite ? MERALCO_RATE_PHP_PER_KWH : 0, r.monthlyBill, billedEnergy.value)}</p>
         ${energySummary(r.annualKwh, billedEnergy.value)}
         <p class="mt-3">Estimated installation cost: ${fmtCurrency(r.installCost)}.</p>
         <p class="text-xs text-ink-500 mt-4 leading-relaxed">
@@ -1111,21 +769,23 @@ import { clientTariff } from "../data/tariff";
           Meralco resets the rate monthly, so re-check the month above before you quote these numbers.
         </p>
         <p class="text-sm text-ink-700 mt-5 pt-5 border-t border-ink-300/30 leading-relaxed">
-          We estimate <strong>${Math.round(r.annualKwh).toLocaleString()} kWh/year</strong> for a <strong>${r.kwp.toFixed(1)} kWp</strong> system. The calculator adjusts a bundled yield of ${PH_KWH_PER_KWP_PER_YEAR} kWh/kWp/yr for the lookup location’s latitude.
+          We estimate <strong>${Math.round(r.annualKwh).toLocaleString()} kWh/year</strong> for a <strong>${r.kwp.toFixed(1)} kWp</strong> system. NASA POWER sunlight for Greater Metro Manila at ${TARIFF.performancePercent}% performance gives ${Math.round(PH_KWH_PER_KWP_PER_YEAR)} kWh/kWp/yr. Choose another regional reference in the quote comparison. <a href="/methodology#planner">Calculation</a>.
         </p>
       </div>
 
       <div class="grid gap-6 md:grid-cols-[1fr_1fr] mb-8">
         <div class="border border-ink-300/40 bg-surface p-6">
-          <p class="text-xs uppercase tracking-wider text-ink-500 font-mono mb-2">your city</p>
+          <h3 class="text-lg font-semibold text-ink-900 mb-2">Nearby survey evidence</h3>
+          ${surveyHtml}
+          <p class="text-xs text-ink-500 mt-2 leading-relaxed">Satellite detections can miss panels and include false positives. The utility must assess feeder capacity and decide on the proposed connection.</p>
           ${r.cityComposite
-            ? `<h3 class="text-xl text-ink-900 font-semibold mb-1">${r.cityComposite.city}</h3>
-               <p class="text-sm text-ink-700 leading-relaxed mb-3">${r.survey.row?.n_high > 0
-                 ? `<strong>${r.survey.row.n_high}</strong> rooftop solar installations detected here (${r.survey.row.n_new_high} of them newly identified, not on prior public maps). ${r.survey.row.densityRank > 0 ? `Ranks <strong>#${r.survey.row.densityRank}</strong> of ${r.survey.row.densityTotal} surveyed cities by detection density.` : ""}`
+            ? `<p class="text-sm text-ink-700 mt-3 border-t border-ink-300/30 pt-3"><strong>${escapeHtml(r.cityComposite.city)}.</strong> ${r.survey.row?.n_high > 0
+                 ? `The city's survey recorded <strong>${r.survey.row.n_high}</strong> high-confidence image tiles. ${r.survey.row.n_new_high} had no OpenStreetMap solar match within 200 m.`
                  : r.survey.message}</p>
-               <a href="/map?city=${encodeURIComponent(r.cityComposite.city.toLowerCase().replace(/[^a-z0-9]+/g, "-"))}" class="text-xs font-mono uppercase tracking-wider text-accent-steel no-underline">see your city on the map &rarr;</a>`
-            : `<p class="text-sm text-ink-500">${r.survey.message}</p>`}
+               <a href="/map?city=${encodeURIComponent(r.cityComposite.city.toLowerCase().replace(/[^a-z0-9]+/g, "-"))}" class="text-xs text-accent-steel">See your city on the map</a>`
+            : `<p class="text-xs text-ink-500 mt-3">${r.survey.message}</p>`}
         </div>
+
         <div class="border border-ink-300/40 bg-surface p-6">
           <p class="text-xs uppercase tracking-wider text-ink-500 font-mono mb-2">LGU permit</p>
           <h3 class="text-xl text-ink-900 font-semibold mb-1">${r.cityComposite?.city ?? "your LGU"}</h3>
@@ -1137,10 +797,10 @@ import { clientTariff } from "../data/tariff";
         </div>
       </div>
 
-      <div class="mb-8">
-        <p class="text-xs uppercase tracking-wider text-ink-500 font-mono mb-3">verified rooftop solar near you</p>
+      ${cases ? `<div class="mb-8">
+        <p class="text-xs uppercase tracking-wider text-ink-500 font-mono mb-3">Verified rooftop solar examples</p>
         <div class="grid gap-4 grid-cols-2 md:grid-cols-3">${cases}</div>
-      </div>
+      </div>` : ""}
 
       ${(r.detections && r.detections.length > 0) ? `
       <details class="mb-8 group">
@@ -1175,6 +835,7 @@ import { clientTariff } from "../data/tariff";
       </details>
     `;
 
+    showRoofImage(r.imgUrl, r.imgUrlFallback);
     document.getElementById("roof-copy")?.addEventListener("click", async (e) => {
       const btn = e.currentTarget as HTMLButtonElement;
       const orig = btn.textContent;
@@ -1190,14 +851,36 @@ import { clientTariff } from "../data/tariff";
     });
     document.getElementById("roof-print")?.addEventListener("click", () => window.print());
 
-    // Bring the answer into view and move focus to the verdict heading so it
-    // isn't missed below the fold and is announced to screen readers.
-    root.scrollIntoView({ behavior: "smooth", block: "start" });
-    const verdictHeading = root.querySelector("h2");
-    if (verdictHeading) {
-      verdictHeading.setAttribute("tabindex", "-1");
-      (verdictHeading as HTMLElement).focus({ preventScroll: true });
+    root.scrollIntoView({ block: "start" });
+    const resultHeading = root.querySelector("h2");
+    if (resultHeading) {
+      resultHeading.setAttribute("tabindex", "-1");
+      resultHeading.focus({ preventScroll: true });
     }
+  }
+
+  function showRoofImage(primaryUrl: string, fallbackUrl: string) {
+    const image = document.querySelector<HTMLImageElement>("#roof-image")!;
+    const overlay = document.getElementById("roof-overlay")!;
+    const message = document.getElementById("roof-imagery-status")!;
+    const note = document.getElementById("roof-imagery-note")!;
+    let fallback = false;
+    image.addEventListener("load", () => {
+      image.classList.remove("hidden");
+      message.classList.add("hidden");
+      overlay.classList.toggle("hidden", fallback);
+      if (fallback) note.textContent = "Wider satellite view. The orange outline is omitted at this zoom.";
+    });
+    image.addEventListener("error", () => {
+      if (!fallback) {
+        fallback = true;
+        image.src = fallbackUrl;
+        return;
+      }
+      message.textContent = "Satellite imagery is unavailable. The estimate uses the OpenStreetMap footprint.";
+      note.classList.add("hidden");
+    });
+    image.src = primaryUrl;
   }
 
   // ── Address autocomplete ─────────────────────────────────────────────
@@ -1214,104 +897,90 @@ import { clientTariff } from "../data/tariff";
   let acActiveIdx = -1;
   let acPicked: AddressSuggestion | null = null;
   let acTimer: ReturnType<typeof setTimeout> | null = null;
-  let acLastQuery = "";
+  let acVersion = 0;
 
   function escapeHtml(s: string): string {
     return s.replace(/[<>&'"]/g, (c) => ({"<":"&lt;",">":"&gt;","&":"&amp;","'":"&#39;","\"":"&quot;"}[c] as string));
   }
 
-  function renderSuggestions() {
-    if (acSuggestions.length === 0) {
-      suggestList.classList.add("hidden");
-      suggestList.innerHTML = "";
-      addrInput.setAttribute("aria-expanded", "false");
-      return;
-    }
-    suggestList.classList.remove("hidden");
-    addrInput.setAttribute("aria-expanded", "true");
-    suggestList.innerHTML = acSuggestions.map((s, i) => `
-      <li role="option" aria-selected="${i === acActiveIdx}">
-        <button type="button" data-idx="${i}"
-          class="w-full text-left px-3 py-2 text-sm border-b border-ink-300/30 last:border-b-0 ${i === acActiveIdx ? 'bg-ink-100' : 'hover:bg-ink-100'}">
-          <div class="text-ink-900">${escapeHtml(s.label || s.sub || "(no label)")}</div>
-          ${s.sub ? `<div class="text-xs text-ink-500">${escapeHtml(s.sub)}</div>` : ""}
-        </button>
-      </li>
-    `).join("");
-    suggestList.querySelectorAll<HTMLButtonElement>("button[data-idx]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const idx = parseInt(btn.dataset.idx!, 10);
-        pickSuggestion(acSuggestions[idx]);
-      });
-    });
+  function closeSuggestions() {
+    acVersion++;
+    if (acTimer) clearTimeout(acTimer);
+    acSuggestions = [];
+    acActiveIdx = -1;
+    suggestList.classList.add("hidden");
+    suggestList.replaceChildren();
+    addrInput.setAttribute("aria-expanded", "false");
+    addrInput.removeAttribute("aria-activedescendant");
   }
 
   function pickSuggestion(s: AddressSuggestion) {
     invalidateLookup();
     acPicked = s;
     addrInput.value = [s.label, s.sub].filter(Boolean).join(", ");
-    suggestList.classList.add("hidden");
-    suggestList.innerHTML = "";
-    acActiveIdx = -1;
-    addrInput.setAttribute("aria-expanded", "false");
+    closeSuggestions();
+    addrInput.focus({ preventScroll:true });
   }
 
-  async function refreshSuggestions(q: string) {
-    if (q === acLastQuery) return;
-    acLastQuery = q;
-    let features: any[] = [];
+  async function refreshSuggestions(q: string, version: number) {
     try {
-      features = await photonSearch(q, 8);
+      const features = await photonSearch(q, 8);
+      if (version !== acVersion || q !== addrInput.value.trim()) return;
+      acSuggestions = features.map(photonFeatureToLabel).filter(s => s.label || s.sub);
     } catch {
-      // Autocomplete fails silently; the user can still submit and we'll
-      // surface a "service busy" message there if it's actually down.
-      features = [];
+      if (version === acVersion) status.textContent = "Suggestions unavailable. You can still enter an address and submit it.";
+      return;
     }
-    if (q !== acLastQuery || q !== addrInput.value.trim()) return;   // stale
-    acSuggestions = features.map(photonFeatureToLabel).filter((s) => s.label || s.sub);
-    acActiveIdx = -1;
-    renderSuggestions();
+    if (!acSuggestions.length) return;
+    suggestList.classList.remove("hidden");
+    addrInput.setAttribute("aria-expanded", "true");
+    acSuggestions.forEach((s, i) => {
+      const option = document.createElement("li");
+      option.id = "roof-option-" + i;
+      option.role = "option";
+      option.setAttribute("aria-selected", "false");
+      option.className = "cursor-pointer px-3 py-2 text-sm border-b border-ink-300/30 hover:bg-paper-alt aria-selected:bg-ink-900 aria-selected:text-paper";
+      option.textContent = [s.label, s.sub].filter(Boolean).join(", ");
+      option.addEventListener("mousedown", e => e.preventDefault());
+      option.addEventListener("click", () => pickSuggestion(s));
+      suggestList.append(option);
+    });
   }
 
   addrInput.addEventListener("input", () => {
     acPicked = null;
+    closeSuggestions();
     const q = addrInput.value.trim();
-    if (acTimer) clearTimeout(acTimer);
-    if (q.length < 3) {
-      acLastQuery = "";
-      acSuggestions = [];
-      renderSuggestions();
+    const version = acVersion;
+    if (q.length >= 3) acTimer = setTimeout(() => refreshSuggestions(q, version), 250);
+  });
+
+  addrInput.addEventListener("keydown", e => {
+    if (e.isComposing) return;
+    if (e.key === "Escape" || e.key === "Tab") {
+      closeSuggestions();
       return;
     }
-    acTimer = setTimeout(() => refreshSuggestions(q), 250);
-  });
-
-  addrInput.addEventListener("keydown", (e) => {
-    if (suggestList.classList.contains("hidden")) return;
-    if (e.key === "ArrowDown") {
-      e.preventDefault();
-      acActiveIdx = Math.min(acSuggestions.length - 1, acActiveIdx + 1);
-      renderSuggestions();
-    } else if (e.key === "ArrowUp") {
-      e.preventDefault();
-      acActiveIdx = Math.max(0, acActiveIdx - 1);
-      renderSuggestions();
-    } else if (e.key === "Enter" && acActiveIdx >= 0) {
+    if (!acSuggestions.length) return;
+    if (e.key === "Enter" && acActiveIdx >= 0) {
       e.preventDefault();
       pickSuggestion(acSuggestions[acActiveIdx]);
-    } else if (e.key === "Escape") {
-      suggestList.classList.add("hidden");
-      acActiveIdx = -1;
+    } else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      const last = acSuggestions.length - 1;
+      suggestList.children[acActiveIdx]?.setAttribute("aria-selected", "false");
+      acActiveIdx = e.key === "ArrowDown" ? Math.min(last, acActiveIdx + 1)
+        : acActiveIdx === -1 ? last : Math.max(0, acActiveIdx - 1);
+      const active = suggestList.children[acActiveIdx];
+      active.setAttribute("aria-selected", "true");
+      addrInput.setAttribute("aria-activedescendant", active.id);
+      active.scrollIntoView({block:"nearest", behavior:"instant"});
     }
   });
 
-  document.addEventListener("click", (e) => {
+  document.addEventListener("click", e => {
     const target = e.target as Node;
-    if (!addrInput.contains(target) && !suggestList.contains(target)) {
-      suggestList.classList.add("hidden");
-      acActiveIdx = -1;
-      addrInput.setAttribute("aria-expanded", "false");
-    }
+    if (!addrInput.contains(target) && !suggestList.contains(target)) closeSuggestions();
   });
 
   // Selecting a sample only fills the form. Submit performs the lookup.
@@ -1321,10 +990,7 @@ import { clientTariff } from "../data/tariff";
       addrInput.value = btn.dataset.fill!;
       addrInput.focus();
       acPicked = null;
-      if (acTimer) clearTimeout(acTimer);
-      acLastQuery = "";
-      acSuggestions = [];
-      renderSuggestions();
+      closeSuggestions();
     });
   });
 
@@ -1335,6 +1001,23 @@ import { clientTariff } from "../data/tariff";
   const origLabel = submitBtn.innerHTML;
   const results = document.getElementById("roof-results")!;
   const status = document.getElementById("roof-status")!;
+
+  function compareHref(bill: number, area?: number): string {
+    const params = new URLSearchParams();
+    if (Number.isFinite(bill) && bill > 0) params.set("bill", String(bill));
+    const kwh = billedEnergy.valueAsNumber;
+    if (Number.isFinite(kwh) && kwh >= 0) params.set("kwh", String(kwh));
+    if (area !== undefined && Number.isFinite(area) && area > 0) params.set("area", area.toFixed(1));
+    return params.size ? `/compare#${params}` : "/compare";
+  }
+
+  function offerManualEstimate(message: string, bill: number) {
+    const link = document.createElement("a");
+    link.href = compareHref(bill);
+    link.className = "text-accent-steel";
+    link.textContent = "compare systems without an address";
+    status.replaceChildren(message, link, ".");
+  }
 
   function unlockLookup() {
     submitBtn.disabled = false;
@@ -1355,6 +1038,7 @@ import { clientTariff } from "../data/tariff";
   async function submitLookup(opts: { address: string; bill: number; presetGeo?: LatLon }) {
     if (submitBtn.disabled) return;
     invalidateLookup();
+    closeSuggestions();
     const version = lookupVersion;
     submitBtn.disabled = true;
     submitBtn.textContent = "Checking your roof…";
@@ -1363,11 +1047,12 @@ import { clientTariff } from "../data/tariff";
       await run(version, opts);
     } catch (err) {
       if (version !== lookupVersion) return;
-      status.textContent = (err instanceof ServiceError)
-        ? (err.service === "building service"
-          ? "The building outline service is unavailable. Try again later or use the city calculator below."
-          : "The address search is unavailable. Try again later or use the city calculator below.")
-        : "Something went wrong. Try again, or pick a sample address.";
+      if (err instanceof ServiceError) {
+        const service = err.service === "building service" ? "Building outlines are" : "Address search is";
+        offerManualEstimate(service + " temporarily unavailable. Try again later, or ", opts.bill);
+      } else {
+        offerManualEstimate("The roof estimate could not load. Try again, or ", opts.bill);
+      }
     } finally {
       if (version === lookupVersion) unlockLookup();
     }
@@ -1386,7 +1071,8 @@ import { clientTariff } from "../data/tariff";
   geoBtn.addEventListener("click", () => {
     invalidateLookup();
     const version = lookupVersion;
-    if (!billedEnergy.reportValidity()) return;
+    const billInput = document.getElementById("roof-bill") as HTMLInputElement;
+    if (!billInput.reportValidity() || !billedEnergy.reportValidity()) return;
     if (!("geolocation" in navigator)) {
       status.textContent = "Your browser can't share location. Type your address instead.";
       return;

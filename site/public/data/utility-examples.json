@@ -1,0 +1,42 @@
+{
+  "source_url": "https://docs.google.com/spreadsheets/d/1oGc1iGpacELS6tkHjesvAeKZo8v2iv4UkYFY04e0p-I/edit?gid=0",
+  "accessed": "2026-12-31",
+  "basis": "Source: DOE Portal. Residential Historical Summary, latest available month in the export for each selected utility. These are dated residential examples in PHP/kWh. Use the rate from your bill for your estimate.",
+  "rates": [
+    {
+      "name": "Visayan Electric (VECO)",
+      "as_of": "2026-11",
+      "php_per_kwh": 15.69
+    },
+    {
+      "name": "MORE Power (Iloilo)",
+      "as_of": "2026-12",
+      "php_per_kwh": 13.76
+    },
+    {
+      "name": "Davao Light (DLPC)",
+      "as_of": "2026-11",
+      "php_per_kwh": 13.48
+    },
+    {
+      "name": "Cagayan Electric (CEPALCO)",
+      "as_of": "2026-11",
+      "php_per_kwh": 14.6
+    },
+    {
+      "name": "Negros Power (NEPC)",
+      "as_of": "2026-12",
+      "php_per_kwh": 15.25
+    },
+    {
+      "name": "Albay Electric Cooperative (ALECO)",
+      "as_of": "2026-11",
+      "php_per_kwh": 13.17
+    },
+    {
+      "name": "First Laguna Electric Cooperative (FLECO)",
+      "as_of": "2026-12",
+      "php_per_kwh": 11.76
+    }
+  ]
+}

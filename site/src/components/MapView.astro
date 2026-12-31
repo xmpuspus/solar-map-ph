@@ -1,131 +1,141 @@
 ---
-// MapView, focused on clf_v4 detections.
-// Choropleth colored by detection density per LGU. Per-building polygons
-// at zoom 14+. High-conf dots at all zooms colored by OSM-coverage status.
-// Sidebar leads with absolute counts + OSM-tag share + kWp estimate.
-const headerCopy = {
-  intro:
-    "Each dot marks a rooftop where the model identified solar panels in satellite imagery. Orange dots aren't yet on any public map of solar; green dots are already documented. City color shows where solar is densest. Zoom in to see the actual panel area, segmented from the imagery, traced on each rooftop.",
-};
+import { surveyRegions } from "../data/region-definitions";
 ---
 <section class="max-w-6xl mx-auto px-6 mb-3">
+  <div class="flex items-end justify-between flex-wrap gap-x-4 gap-y-2 mb-3">
+    <div class="grid gap-1">
+      <label for="map-region" class="text-sm font-medium text-ink-900">Survey area</label>
+      <select id="map-region" disabled class="border border-ink-300/50 rounded-md px-3 min-h-[44px] text-sm">
+        <option value="all">All survey areas</option>
+        {surveyRegions.map(region => <option value={region.slug} selected={region.slug === "ncr"}>{region.name}</option>)}
+      </select>
+    </div>
+    <a href="/regions" class="text-sm text-accent-steel inline-flex min-h-[44px] items-center">Compare areas and download data</a>
+  </div>
+  <p id="map-data-status" class="empty:hidden mb-3 p-3 bg-paper-alt border-l-2 border-accent-coral-dark text-sm" role="status"></p>
   <details class="border-l-2 border-ink-900 bg-paper-alt">
     <summary class="cursor-pointer px-4 py-2.5 text-sm font-medium text-ink-900">How to read this map</summary>
     <div class="px-4 pb-4 pt-1 text-sm text-ink-700 leading-relaxed space-y-2 max-w-prose">
-      <p>{headerCopy.intro}</p>
-      <p><strong>Color encoding:</strong> <span class="inline-block w-3 h-3 align-middle" style="background:#d97757"></span> orange = newly identified (not on any prior public map of solar); <span class="inline-block w-3 h-3 align-middle" style="background:#3a7d44"></span> green = corroborated by an existing public map; <span class="inline-block w-3 h-3 align-middle" style="background:#9ca3af"></span> gray = lower-confidence detection (below the high-confidence threshold). Full methodology: <a href="/methodology" class="text-accent-steel no-underline">how this map was built</a>.</p>
+      <p>Each dot represents one image tile selected by the model. Darker city fills show more high-tier detections per square kilometre. Zoom in around Greater Metro Manila to see estimated panel outlines on eligible buildings.</p>
+      <p>Rust markers with a white rim lack a nearby OpenStreetMap solar tag. Teal markers with a dark rim have a tag within 200 m. Gray and light blue show candidate tiles. See the legend for the regional tiers, or read the <a href="/methodology" class="text-accent-steel">full methodology</a>.</p>
     </div>
   </details>
 </section>
 
-<section class="max-w-6xl mx-auto px-6 mb-3">
+<div class="flex flex-col">
+<section class="w-full max-w-6xl mx-auto px-6 mt-4 md:mt-0 md:mb-3 order-last md:order-first" aria-label="Survey totals">
   <div class="grid grid-cols-2 md:grid-cols-4 gap-px bg-ink-300/30 border border-ink-300/30">
     <div class="bg-paper p-4">
-      <div class="text-[10px] uppercase tracking-wider text-ink-500 font-mono">rooftops detected</div>
+      <div class="text-xs text-ink-500 font-mono">detected image tiles</div>
       <div id="strip-total" class="font-mono tabular-nums text-2xl text-ink-900 mt-0.5">--</div>
-      <div class="text-[10px] text-ink-500 mt-0.5">across all surveyed cities</div>
+      <div id="strip-scope" class="text-xs text-ink-500 mt-0.5">high and candidate tiers across loaded areas</div>
     </div>
     <div class="bg-paper p-4">
-      <div class="text-[10px] uppercase tracking-wider text-ink-500 font-mono">newly identified</div>
+      <div class="text-xs text-ink-500 font-mono">no nearby OSM tag</div>
       <div id="strip-new" class="font-mono tabular-nums text-2xl text-ink-900 mt-0.5">--</div>
-      <div id="strip-new-pct" class="text-[10px] text-ink-500 mt-0.5">not on any prior public map</div>
+      <div id="strip-new-pct" class="text-xs text-ink-500 mt-0.5">Greater Metro Manila high-tier tiles</div>
     </div>
     <div class="bg-paper p-4">
-      <div class="text-[10px] uppercase tracking-wider text-ink-500 font-mono">aggregate capacity</div>
+      <div class="text-xs text-ink-500 font-mono">estimated capacity</div>
       <div id="strip-kwp" class="font-mono tabular-nums text-2xl text-ink-900 mt-0.5">--</div>
-      <div class="text-[10px] text-ink-500 mt-0.5">estimated installed peak power</div>
+      <div class="text-xs text-ink-500 mt-0.5">Greater Metro Manila high-tier panel outlines</div>
     </div>
     <div class="bg-paper p-4">
-      <div class="text-[10px] uppercase tracking-wider text-ink-500 font-mono">cities with detections</div>
+      <div class="text-xs text-ink-500 font-mono">LGUs with detections</div>
       <div id="strip-cities" class="font-mono tabular-nums text-2xl text-ink-900 mt-0.5">--</div>
-      <div class="text-[10px] text-ink-500 mt-0.5">of 61 surveyed</div>
+      <div id="strip-city-scope" class="text-xs text-ink-500 mt-0.5">Greater Metro Manila survey</div>
     </div>
   </div>
 </section>
 
-<div id="map-root" class="grid md:grid-cols-[1fr_400px] gap-4 px-6 max-w-6xl mx-auto">
-  <div class="relative">
+<div id="map-root" class="grid md:grid-cols-[minmax(0,1fr)_400px] gap-4 px-6 w-full max-w-6xl mx-auto">
+  <div class="min-w-0">
+    <div class="relative">
     <div id="map" class="w-full h-[70vh] md:h-[640px] rounded-md border border-ink-300/30 bg-ink-300/10"></div>
     <div id="map-loading" class="absolute top-3 left-1/2 -translate-x-1/2 z-20 bg-surface/95 border border-ink-300/40 rounded-full px-3 py-1 text-xs text-ink-700 shadow-sm">Loading detections…</div>
-    <details id="legend" class="absolute bottom-3 left-3 bg-surface/95 border border-ink-300/40 rounded p-3 text-xs shadow-sm max-w-[70vw] md:max-w-none">
-      <summary class="cursor-pointer list-none text-ink-900 font-mono uppercase tracking-wider text-[11px] select-none">map legend</summary>
+    <details id="legend" class="absolute bottom-12 left-3 z-10 bg-surface border border-ink-300/40 rounded px-3 text-xs shadow-sm max-w-[75%] max-h-[75%] overflow-auto">
+      <summary class="cursor-pointer text-ink-900 font-mono text-xs select-none py-3">Map legend</summary>
       <div class="mt-2">
-        <div class="text-ink-500 uppercase tracking-wider text-[11px] mb-1.5 font-mono">detection density per city</div>
-        <div id="legend-bar" class="w-full max-w-56 h-2 rounded mb-1.5"></div>
-        <div class="grid grid-cols-3 text-[11px] text-ink-500">
-          <span class="text-left">low</span>
-          <span class="text-center text-ink-900">median</span>
-          <span class="text-right">high</span>
+        <div class="text-ink-500 text-xs mb-1.5 font-mono">High-tier tiles per km² by city</div>
+        <div id="legend-bar" class="w-full h-2 rounded mb-1.5"></div>
+        <div class="grid grid-cols-3 tabular-nums text-ink-700">
+          <span>0</span>
+          <span id="legend-mid" class="text-center"></span>
+          <span id="legend-max" class="text-right"></span>
         </div>
+        <p class="mt-1 text-ink-700">Gray areas lack a city count.</p>
         <div class="border-t border-ink-300/30 mt-2 pt-2">
-          <div class="text-ink-500 uppercase tracking-wider text-[11px] mb-1 font-mono">individual detections</div>
-          <div class="grid grid-cols-[auto_1fr] items-center gap-x-2 gap-y-1 text-[11px] text-ink-700">
-            <span class="inline-block w-3 h-3 rounded-sm" style="background:#d97757"></span><span>newly identified</span>
-            <span class="inline-block w-3 h-3 rounded-sm" style="background:#3a7d44"></span><span>already documented (corroborated)</span>
+          <div class="text-ink-500 text-xs mb-1 font-mono">Greater Metro Manila</div>
+          <div class="grid grid-cols-[auto_1fr] items-center gap-x-2 gap-y-1 text-xs text-ink-700">
+            <span class="inline-block w-3 h-3 rounded-sm" style="background:#98482f"></span><span>no nearby OpenStreetMap solar tag</span>
+            <span class="inline-block w-3 h-3 rounded-sm" style="background:#14645f;border:2px solid #10151c"></span><span>OpenStreetMap solar tag within 200 m</span>
             <span class="inline-block w-3 h-3 rounded-sm" style="background:#9ca3af"></span><span>lower-confidence</span>
           </div>
         </div>
         <details class="border-t border-ink-300/30 mt-2 pt-2">
-          <summary class="cursor-pointer list-none text-ink-500 uppercase tracking-wider text-[11px] font-mono select-none">advanced / cross-domain colors</summary>
-          <div class="grid grid-cols-[auto_1fr] items-center gap-x-2 gap-y-1 text-[11px] text-ink-700 mt-1.5">
-            <span class="inline-block w-3 h-3 rounded-sm" style="background:#2563eb"></span><span>cross-domain high (Cebu/Iloilo/Calabarzon: v1.2 calibrated)</span>
-            <span class="inline-block w-3 h-3 rounded-sm" style="background:#c7d2e8"></span><span>calibrated low-confidence (demoted by calibration)</span>
-            <span class="inline-block w-3 h-3 rounded-sm" style="background:#93c5fd"></span><span>cross-domain uncalibrated (Davao/CDO/Legazpi/Bacolod)</span>
+          <summary class="cursor-pointer py-3 text-ink-500 text-xs font-mono select-none">Other survey areas</summary>
+          <div class="grid grid-cols-[auto_1fr] items-center gap-x-2 gap-y-1 text-xs text-ink-700 mt-1.5">
+            <span class="inline-block w-3 h-3 rounded-sm" style="background:#234c74"></span><span>locally calibrated high tier</span>
+            <span class="inline-block w-3 h-3 rounded-sm" style="background:#abc9df"></span><span>locally calibrated candidate</span>
+            <span class="inline-block w-3 h-3 rounded-sm" style="background:#665265"></span><span>no local calibration, review as candidates</span>
+            <span class="inline-block w-3 h-3 rounded-sm" style="background:#c7d2e8"></span><span>below the locally calibrated candidate tier</span>
           </div>
         </details>
-        <div id="legend-source" class="text-[11px] text-ink-500 mt-1.5 font-mono">SolarMap.PH · 96% precision on NCR holdout</div>
+        <div id="legend-source" class="text-xs text-ink-500 mt-1.5 font-mono">SolarMap.PH · 96% precision on NCR holdout</div>
       </div>
     </details>
-    <div class="absolute bottom-1 right-2 bg-surface/85 px-1.5 py-0.5 text-[9px] text-ink-500 rounded-sm border border-ink-300/30 leading-tight max-w-[18rem] text-right">
+    </div>
+    <div class="px-1 py-2 text-xs text-ink-500 leading-normal">
       Imagery © Esri, Maxar, Earthstar Geographics. Buildings © OpenStreetMap contributors.
     </div>
   </div>
 
   <aside id="side-panel" class="border border-ink-300/40 bg-surface text-sm overflow-hidden">
     <div id="empty-state" class="p-5">
-      <a href="/" class="flex items-center justify-center px-3 py-2.5 mb-4 border border-accent-coral bg-accent-coral text-white text-[11px] font-mono uppercase tracking-wider hover:bg-accent-coral-dark hover:border-accent-coral-dark no-underline">Check your own roof &rarr;</a>
+      <a href="/" class="btn w-full mb-4 justify-center no-underline">Check your own roof &rarr;</a>
 
       <div class="mb-4">
-        <label for="city-search" class="text-[10px] uppercase tracking-wider text-ink-500 font-mono mb-1 block">jump to a city</label>
+        <label for="city-search" class="text-xs text-ink-500 font-mono mb-1 block">find a Greater Metro Manila city or municipality</label>
         <input id="city-search" type="search" autocomplete="off" list="city-search-options" placeholder="Type a city name…" aria-label="Search for a city to jump to" class="w-full px-3 py-2 border border-ink-300/50 bg-paper text-sm text-ink-900 placeholder:text-ink-500 focus:outline-none focus:border-ink-700" />
         <datalist id="city-search-options"></datalist>
       </div>
 
-      <button id="copy-link-btn" type="button" class="w-full inline-flex items-center justify-center px-3 py-2 mb-4 border border-ink-300 text-ink-700 text-[11px] font-mono uppercase tracking-wider hover:bg-paper-alt">Copy link</button>
+      <button id="copy-link-btn" type="button" class="w-full inline-flex items-center justify-center px-3 py-2 mb-4 border border-ink-300 text-ink-700 text-xs font-mono hover:bg-paper-alt">Copy link</button>
 
-      <p class="text-xs uppercase tracking-wider text-ink-500 mb-2 font-mono">click any city or detection</p>
+      <p class="text-xs text-ink-500 mb-2 font-mono">click any city or detection</p>
       <p class="text-ink-700 leading-relaxed">Select a city to see its detection summary. Zoom in to street level and click any building footprint to inspect the rooftop in satellite imagery and view the model's per-detection metrics.</p>
       <div class="mt-5 pt-5 border-t border-ink-300/30">
-        <p class="text-[10px] uppercase tracking-wider text-ink-500 font-mono mb-2">cities by detection count</p>
+        <p class="text-xs text-ink-500 font-mono mb-2">cities by detection count</p>
         <ol id="top-cities-list" class="space-y-1.5 text-[13px]"></ol>
       </div>
     </div>
 
     <div id="city-detail" class="hidden flex flex-col h-full">
       <div class="px-5 pt-5 pb-4">
-        <button id="city-back" class="text-[10px] uppercase tracking-wider text-ink-500 hover:text-ink-900 font-mono mb-2">&larr; back</button>
-        <p class="text-xs uppercase tracking-wider text-ink-500 font-mono" id="city-province"></p>
+        <button id="city-back" class="text-xs text-ink-500 hover:text-ink-900 font-mono mb-2">&larr; back</button>
+        <p class="text-xs text-ink-500 font-mono" id="city-province"></p>
         <h3 id="city-name" class="text-2xl font-semibold tracking-tight text-ink-900 leading-none mt-1 mb-3"></h3>
       </div>
 
-      <div class="px-5 pb-4">
+      <p id="city-missing" hidden class="px-5 pb-4 text-sm">The survey has no published count for this city. Solar panels may still be present.</p>
+      <div id="city-data" class="px-5 pb-4">
         <div class="grid grid-cols-2 gap-3 mb-4">
           <div class="border border-ink-300/30 p-3">
-            <div class="text-[10px] uppercase tracking-wider text-ink-500 font-mono">high-confidence detections</div>
+            <div class="text-xs text-ink-500 font-mono">high-confidence detections</div>
             <div id="city-high" class="font-mono tabular-nums text-3xl text-ink-900 mt-0.5">--</div>
-            <div class="text-[10px] text-ink-500" id="city-cand">+ lower-confidence detections</div>
+            <div class="text-xs text-ink-500" id="city-cand">+ lower-confidence detections</div>
           </div>
           <div class="border border-ink-300/30 p-3 bg-accent-coral/10">
-            <div class="text-[10px] uppercase tracking-wider text-ink-500 font-mono">newly identified</div>
+            <div class="text-xs text-ink-500 font-mono">no nearby OSM tag</div>
             <div id="city-new" class="font-mono tabular-nums text-3xl text-ink-900 mt-0.5">--</div>
-            <div class="text-[10px] text-ink-500" id="city-new-pct">-- % absent from prior public maps</div>
+            <div class="text-xs text-ink-500" id="city-new-pct"></div>
           </div>
         </div>
 
         <div class="border border-ink-300/30 p-3 mb-4">
-          <div class="text-[10px] uppercase tracking-wider text-ink-500 font-mono">aggregate installed capacity</div>
+          <div class="text-xs text-ink-500 font-mono">estimated peak capacity</div>
           <div id="city-kwp" class="font-mono tabular-nums text-2xl text-ink-900 mt-0.5">--</div>
-          <div class="text-[10px] text-ink-500 mt-0.5">summed estimate across high-confidence detections</div>
+          <div class="text-xs text-ink-500 mt-0.5">summed estimate across high-confidence detections</div>
         </div>
 
         <div id="city-density-row" class="text-xs">
@@ -139,56 +149,57 @@ const headerCopy = {
         </div>
       </div>
 
-      <div class="px-5 py-3 border-t border-ink-300/30">
-        <p class="text-[10px] uppercase tracking-wider text-ink-500 font-mono mb-2">largest installations identified</p>
+      <div id="city-photos" class="px-5 py-3 border-t border-ink-300/30">
+        <p class="text-xs text-ink-500 font-mono mb-2">tiles with the largest capacity estimates</p>
         <div id="city-thumbs" class="grid grid-cols-3 gap-1.5"></div>
       </div>
 
       <div class="px-5 py-3 border-t border-ink-300/30 flex gap-2">
-        <button id="city-zoom-btn" class="flex-1 inline-flex items-center justify-center px-3 py-2 border border-ink-900 text-ink-900 text-[11px] font-mono uppercase tracking-wider hover:bg-ink-900 hover:text-paper">zoom to detections &rarr;</button>
-        <a id="city-csv" class="inline-flex items-center justify-center px-3 py-2 border border-ink-300 text-ink-700 text-[11px] font-mono uppercase tracking-wider hover:bg-paper-alt" title="download detections as CSV" download>csv</a>
+        <button id="city-zoom-btn" class="flex-1 inline-flex items-center justify-center px-3 py-2 border border-ink-900 text-ink-900 text-xs font-mono hover:bg-ink-900 hover:text-paper">Fit city boundary</button>
+        <a id="city-csv" class="inline-flex items-center justify-center px-3 py-2 border border-ink-300 text-ink-700 text-xs font-mono hover:bg-paper-alt" title="download detections as CSV" download>CSV</a>
       </div>
       <div class="px-5 pb-3">
-        <a href="/" class="w-full inline-flex items-center justify-center px-3 py-2 border border-accent-coral text-accent-coral text-[11px] font-mono uppercase tracking-wider hover:bg-accent-coral hover:text-paper no-underline">Check your own roof &rarr;</a>
+        <a href="/" class="w-full inline-flex items-center justify-center px-3 py-2 border border-accent-coral-dark text-accent-coral-dark text-xs min-h-[44px] font-mono hover:bg-paper-alt no-underline">Check your own roof &rarr;</a>
       </div>
     </div>
 
     <div id="detection-detail" class="hidden">
       <div class="px-5 pt-5 pb-4">
-        <button id="det-back" class="text-[10px] uppercase tracking-wider text-ink-500 hover:text-ink-900 font-mono mb-3">&larr; back</button>
+        <button id="det-back" class="text-xs text-ink-500 hover:text-ink-900 font-mono mb-3">&larr; back</button>
         <div id="det-thumb-wrap" class="relative aspect-square bg-ink-300/10 overflow-hidden mb-3 border border-ink-300/30">
           <img id="det-thumb" alt="rooftop imagery" class="absolute inset-0 w-full h-full object-cover" />
-          <div id="det-tier-badge" class="absolute top-2 left-2 px-2 py-0.5 text-[10px] font-mono uppercase tracking-wider text-white"></div>
+          <div id="det-tier-badge" class="absolute top-2 left-2 px-2 py-0.5 text-xs font-mono text-white"></div>
         </div>
-        <p class="text-[10px] uppercase tracking-wider text-ink-500 font-mono" id="det-city"></p>
+        <p class="text-xs text-ink-500 font-mono" id="det-city"></p>
         <h3 id="det-headline" class="text-xl font-semibold tracking-tight text-ink-900 leading-tight mt-0.5 mb-2"></h3>
         <p id="det-desc" class="text-[12px] text-ink-700 leading-relaxed mb-3"></p>
-        <dl class="grid grid-cols-2 gap-y-1 gap-x-3 text-[11px] font-mono tabular-nums">
-          <dt class="text-ink-500">model confidence</dt><dd id="det-score" class="text-right text-ink-900"></dd>
+        <dl class="grid grid-cols-2 gap-y-1 gap-x-3 text-xs font-mono tabular-nums">
+          <dt class="text-ink-500">model score</dt><dd id="det-score" class="text-right text-ink-900"></dd>
           <dt class="text-ink-500">estimated capacity</dt><dd id="det-kwp" class="text-right text-ink-900"></dd>
           <dt class="text-ink-500">building category</dt><dd id="det-btype" class="text-right text-ink-900"></dd>
           <dt class="text-ink-500">segmented panel area</dt><dd id="det-area" class="text-right text-ink-900"></dd>
-          <dt class="text-ink-500">prior map record</dt><dd id="det-osm" class="text-right text-ink-900"></dd>
+          <dt class="text-ink-500">nearby OpenStreetMap solar tag</dt><dd id="det-osm" class="text-right text-ink-900"></dd>
         </dl>
       </div>
       <div class="px-5 py-3 border-t border-ink-300/30 flex gap-2">
-        <a id="det-osm-link" class="flex-1 inline-flex items-center justify-center px-3 py-2 border border-ink-900 text-ink-900 text-[11px] font-mono uppercase tracking-wider hover:bg-ink-900 hover:text-paper" target="_blank" rel="noopener">inspect on public map &rarr;</a>
-        <a id="det-fp" class="inline-flex items-center justify-center px-3 py-2 border border-ink-300 text-ink-500 text-[11px] font-mono uppercase tracking-wider hover:text-ink-900 hover:border-ink-700" target="_blank" rel="noopener" title="report a false positive">report fp</a>
+        <a id="det-osm-link" class="flex-1 inline-flex items-center justify-center px-3 py-2 border border-ink-900 text-ink-900 text-xs font-mono hover:bg-ink-900 hover:text-paper" target="_blank" rel="noopener">inspect on public map &rarr;</a>
+        <a id="det-fp" class="inline-flex items-center justify-center px-3 py-2 border border-ink-300 text-ink-500 text-xs font-mono hover:text-ink-900 hover:border-ink-700" target="_blank" rel="noopener" title="report a false positive">report fp</a>
       </div>
       <div class="px-5 pb-3">
-        <a href="/" class="w-full inline-flex items-center justify-center px-3 py-2 border border-accent-coral text-accent-coral text-[11px] font-mono uppercase tracking-wider hover:bg-accent-coral hover:text-paper no-underline">Check your own roof &rarr;</a>
+        <a href="/" class="w-full inline-flex items-center justify-center px-3 py-2 border border-accent-coral-dark text-accent-coral-dark text-xs min-h-[44px] font-mono hover:bg-paper-alt no-underline">Check your own roof &rarr;</a>
       </div>
     </div>
   </aside>
+</div>
 </div>
 
 <section class="max-w-6xl mx-auto px-6 mt-10">
   <div class="flex items-baseline justify-between mb-4 gap-4">
     <div>
-      <p class="text-xs uppercase tracking-wider text-ink-500 font-mono">largest detections by capacity</p>
-      <h2 class="text-2xl text-ink-900 mt-1">Top six rooftop installations identified.</h2>
+      <p class="text-xs text-ink-500 font-mono">largest detections by capacity</p>
+      <h2 class="text-2xl text-ink-900 mt-1">Largest panel outlines in Greater Metro Manila</h2>
       <p class="text-sm text-ink-500 mt-1 max-w-prose leading-relaxed">
-        Ranked by estimated installed capacity. Each detection corresponds to a building footprint from public mapping data; capacity is derived from the segmented panel area (panel area divided by 6 m² per kWp, capped at the building footprint).
+        Estimated capacity uses segmented panel area divided by 6 m² per kWp. Panel area is capped at the building footprint.
       </p>
     </div>
   </div>
@@ -197,13 +208,13 @@ const headerCopy = {
 
 <section class="max-w-6xl mx-auto px-6 mt-10 mb-12 grid gap-6 md:grid-cols-2">
   <div>
-    <p class="text-xs uppercase tracking-wider text-ink-500 mb-3 font-mono">cities ranked by detection count</p>
+    <p class="text-xs text-ink-500 mb-3 font-mono">cities ranked by detection count</p>
     <ol id="top-by-count" class="space-y-2 text-sm"></ol>
   </div>
   <div>
-    <p class="text-xs uppercase tracking-wider text-ink-500 mb-3 font-mono">cities ranked by detection density</p>
+    <p class="text-xs text-ink-500 mb-3 font-mono">cities ranked by detection density</p>
     <ol id="top-by-density" class="space-y-2 text-sm"></ol>
-    <p class="text-[11px] text-ink-500 mt-3 leading-relaxed">
+    <p class="text-xs text-ink-500 mt-3 leading-relaxed">
       Density (high-confidence detections per km² of city area) normalizes across cities of different sizes - smaller LGUs disproportionately represented in the dataset surface here. Raw data and reproducibility scripts: <a href="https://github.com/xmpuspus/solar-map-ph" class="text-accent-steel no-underline">github.com/xmpuspus/solar-map-ph</a>.
     </p>
   </div>
@@ -212,16 +223,15 @@ const headerCopy = {
 <script>
   import maplibregl from "maplibre-gl";
   import "maplibre-gl/dist/maplibre-gl.css";
-  import { interpolateRdYlBu } from "d3-scale-chromatic";
+  import { interpolateBlues } from "d3-scale-chromatic";
+  import { surveyRegions, type SurveyRegion } from "../data/region-definitions";
 
   const DATA_BASE = "/data";
   const GITHUB_REPO = "https://github.com/xmpuspus/solar-map-ph";
 
   // ---- helpers --------------------------------------------------------
 
-  // "Surveyed, nothing detected" is the only fill that is a UI color rather
-  // than a data color, so it follows the theme. The RdYlBu ramp itself does
-  // not: the reader compares those fills against the printed legend.
+  // Only missing counts use a theme-dependent neutral fill.
   function isDarkMode(): boolean {
     const explicit = document.documentElement.getAttribute("data-theme");
     if (explicit) return explicit === "dark";
@@ -232,17 +242,17 @@ const headerCopy = {
     return isDarkMode() ? "#2a3442" : "#f3f4f6";
   }
 
-  function densityColor(perKm2: number, max: number): string {
-    if (max === 0 || perKm2 === 0) return emptyCityFill();
-    const t = Math.max(0, Math.min(1, perKm2 / max));
-    return interpolateRdYlBu(0.5 - t * 0.45);
+  function densityColor(perKm2: number | null, max: number): string {
+    if (perKm2 === null) return emptyCityFill();
+    const t = Math.max(0, Math.min(1, max ? perKm2 / max : 0));
+    return interpolateBlues(0.22 + t * 0.64);
   }
 
-  function buildLegendGradient(_max: number): string {
+  function buildLegendGradient(): string {
     const stops: string[] = [];
     for (let i = 0; i <= 10; i++) {
       const t = i / 10;
-      stops.push(`${interpolateRdYlBu(0.5 - t * 0.45)} ${(t * 100).toFixed(0)}%`);
+      stops.push(`${densityColor(t, 1)} ${(t * 100).toFixed(0)}%`);
     }
     return `linear-gradient(to right, ${stops.join(", ")})`;
   }
@@ -295,13 +305,13 @@ const headerCopy = {
       hospital: "hospital roof",
       government: "government building roof",
     };
-    const label = labels[t] || (t ? `${t} roof` : "new building");
+    const label = labels[t] || (t ? `${t} roof` : "roof");
     const article = articleFor(sizeWord);
     const tail = status === "confirmed"
-      ? " Corroborated by an existing public map of solar."
+      ? " A solar tag was within 200 m in the OpenStreetMap comparison."
       : status === "candidate"
-      ? " Below our high-confidence threshold; included for further review."
-      : " Not on any prior public map of solar.";
+      ? " Below our high-confidence threshold and included for review."
+      : " The OpenStreetMap comparison found no solar tag within 200 m.";
     return `${article.charAt(0).toUpperCase() + article.slice(1)} ${sizeWord} ${label} with about ${Math.round(area).toLocaleString()} m² of solar panels.${tail}`;
   }
 
@@ -328,22 +338,16 @@ const headerCopy = {
 
   // ---- main init -----------------------------------------------------
 
-  // v1.1 cross-domain regions and their bounding boxes (matches
-  // pipeline/regions/regions.json). Used for the load-on-demand cross-domain
-  // detection layer and the ?region=<slug> URL param.
-  const V11_REGIONS: { slug: string; display: string; bbox: [number, number, number, number] }[] = [
-    { slug: "cebu",       display: "Cebu Metro",      bbox: [123.75, 10.05, 124.10, 10.50] },
-    { slug: "davao",      display: "Davao City",      bbox: [125.30,  6.85, 125.80,  7.35] },
-    { slug: "iloilo",     display: "Iloilo Metro",    bbox: [122.42, 10.62, 122.70, 10.85] },
-    { slug: "cdo",        display: "Cagayan de Oro",  bbox: [124.50,  8.35, 124.90,  8.60] },
-    { slug: "legazpi",    display: "Legazpi",         bbox: [123.65, 13.10, 123.85, 13.25] },
-    { slug: "calabarzon", display: "Calabarzon",      bbox: [120.85, 13.65, 121.55, 14.30] },
-    { slug: "bacolod",    display: "Bacolod",         bbox: [122.80, 10.50, 123.10, 10.95] },
-  ];
-
-  // v1.2: regions whose detections carry a per-domain calibrated probability
-  // (score + tiers recomputed). The rest stay uncalibrated candidate inventory.
-  const CALIBRATED = new Set(["cebu", "iloilo", "calabarzon"]);
+  const REGIONAL_LAYERS = surveyRegions.filter(region => region.slug !== "ncr");
+  const ALL_AREAS: SurveyRegion = {
+    slug: "all", name: "All survey areas", franchise: "",
+    bbox: [
+      Math.min(...surveyRegions.map(r => r.bbox[0])),
+      Math.min(...surveyRegions.map(r => r.bbox[1])),
+      Math.max(...surveyRegions.map(r => r.bbox[2])),
+      Math.max(...surveyRegions.map(r => r.bbox[3])),
+    ],
+  };
 
   async function init() {
     const [detections, perBuilding, cities, cityCounts, ...v11Detections] = await Promise.all([
@@ -351,21 +355,22 @@ const headerCopy = {
       loadJSON<any>("per_building_solar_ncr.geojson").catch(() => null),
       loadJSON<any>("franchise_cities_polygons.geojson").catch(() => null),
       loadJSON<any>("city_detection_counts.json").catch(() => null),
-      ...V11_REGIONS.map((r) => loadJSON<any>(`rooftop_solar_${r.slug}.geojson`).catch(() => null)),
+      ...REGIONAL_LAYERS.map((r) => loadJSON<any>(`rooftop_solar_${r.slug}.geojson`).catch(() => null)),
     ]);
 
     // Degraded state: if a critical file failed, don't leave a blank gray box.
     // Show a user-facing message with a Reload button rather than a console-only
     // failure. (The v1.1 region files are already individually catch-wrapped and
     // optional; only the four NCR core files are required to render the map.)
-    if (!detections || !perBuilding || !cities || !cityCounts) {
+    if (!Array.isArray(detections?.features) || !Array.isArray(perBuilding?.features) ||
+        !Array.isArray(cities?.features) || !Array.isArray(cityCounts?.rows)) {
       document.getElementById("map-loading")?.remove();
       const mapEl = document.getElementById("map");
       if (mapEl) {
         mapEl.innerHTML =
           '<div class="flex flex-col items-center justify-center h-full gap-3 p-6 text-center">' +
           '<p class="text-sm text-ink-700">Some map data couldn\'t load right now.</p>' +
-          '<button type="button" onclick="location.reload()" class="inline-flex items-center justify-center px-4 py-2 border border-ink-900 text-ink-900 text-[11px] font-mono uppercase tracking-wider hover:bg-ink-900 hover:text-paper">Reload</button>' +
+          '<button type="button" onclick="location.reload()" class="inline-flex items-center justify-center px-4 py-2 border border-ink-900 text-ink-900 text-xs font-mono hover:bg-ink-900 hover:text-paper">Reload</button>' +
           "</div>";
       }
       return;
@@ -377,28 +382,25 @@ const headerCopy = {
     const v11High: any = { type: "FeatureCollection", features: [] };
     const v11Cand: any = { type: "FeatureCollection", features: [] };
     const v11Low: any = { type: "FeatureCollection", features: [] };
-    let v11TotalHigh = 0, v11TotalCand = 0, v11RegionsWithDet = 0;
-    let v11CalHigh = 0, v11UncalHigh = 0;
-    for (let i = 0; i < V11_REGIONS.length; i++) {
+    const failedRegions: string[] = [];
+    const partialRegions: string[] = [];
+    for (let i = 0; i < REGIONAL_LAYERS.length; i++) {
       const fc = v11Detections[i];
-      if (!fc) continue;
-      const slug = V11_REGIONS[i].slug;
-      const display = V11_REGIONS[i].display;
-      const m = fc._meta || {};
-      const partial = (m.scan_status === "partial");
-      const isCal = CALIBRATED.has(slug);
-      const regionHigh = m.n_high_confidence ?? 0;
-      const regionCand = m.n_candidate ?? 0;
-      v11TotalHigh += regionHigh;
-      v11TotalCand += regionCand;
-      if (isCal) v11CalHigh += regionHigh; else v11UncalHigh += regionHigh;
-      if (regionHigh + regionCand > 0) v11RegionsWithDet += 1;
+      const { slug, name } = REGIONAL_LAYERS[i];
+      if (fc?.type !== "FeatureCollection" || fc._meta?.region !== slug || !Array.isArray(fc.features) ||
+          fc.features.some((feature: any) => feature?.geometry?.type !== "Point" ||
+            !["high", "candidate", "low_confidence"].includes(feature?.properties?.tier))) {
+        failedRegions.push(name);
+        continue;
+      }
+      if (fc._meta.scan_status === "partial") partialRegions.push(name);
       for (const f of fc.features) {
         f.properties._region_slug = slug;
-        f.properties._region_display = display;
+        f.properties._region_display = name;
         f.properties._v11 = true;
-        f.properties._calibrated = isCal;
-        f.properties._partial_scan = partial;
+        f.properties._calibrated = fc._meta.calibrated === true &&
+          f.properties.calibrated === true && Number.isFinite(f.properties.score_calibrated) &&
+          f.properties.score_calibrated >= 0 && f.properties.score_calibrated <= 1;
         const tier = f.properties.tier;
         if (tier === "low_confidence") v11Low.features.push(f);
         else if (tier === "high") v11High.features.push(f);
@@ -406,17 +408,20 @@ const headerCopy = {
       }
     }
 
+    const notices = [];
+    if (failedRegions.length) notices.push(`Could not load detections for ${failedRegions.join(", ")}. The tile total excludes these areas.`);
+    if (partialRegions.length) notices.push(`Partial scan coverage in ${partialRegions.join(", ")}.`);
+    document.getElementById("map-data-status")!.textContent = notices.join(" ");
+
     const byCity = new Map<string, any>();
     for (const r of cityCounts.rows) byCity.set(r.name, r);
 
-    const maxDensity = Math.max(...cityCounts.rows.map((r: any) => r.high_per_km2 || 0));
+    const maxDensity = Math.max(0, ...cityCounts.rows.map((r: any) => r.high_per_km2 || 0));
     const meta = cityCounts._meta || {};
 
-    // Hero strip: use canonical scan metadata, not the city-aggregate sum
-    // (16 detections fall on LGU borders and aren't joined to any city).
-    const detMeta = detections._meta || {};
-    const canonicalHigh = detMeta.n_high_confidence ?? 0;
-    const canonicalCand = detMeta.n_candidate ?? 0;
+    // The source layer includes tiles outside mapped city polygons.
+    const canonicalHigh = detections.features.filter((f: any) => f.properties.tier === "high").length;
+    const canonicalCand = detections.features.filter((f: any) => f.properties.tier === "candidate").length;
     const totalDet = canonicalHigh + canonicalCand;
     const totalNewHigh = detections.features.filter(
       (f: any) => f.properties.tier === "high" && f.properties.osm_status === "new"
@@ -427,22 +432,21 @@ const headerCopy = {
     const cityCount = meta.n_cities_with_detections || 0;
     const newPct = canonicalHigh > 0 ? Math.round((totalNewHigh / canonicalHigh) * 100) : 0;
 
-    const totalDetWithV11 = totalDet + v11TotalHigh + v11TotalCand;
+    const regionalTiles = v11High.features.length + v11Cand.features.length;
+    const totalDetWithV11 = totalDet + regionalTiles;
     document.getElementById("strip-total")!.textContent = fmtInt(totalDetWithV11);
+    document.getElementById("strip-scope")!.textContent = `${fmtInt(totalDet)} in Greater Metro Manila + ${fmtInt(regionalTiles)} across other loaded areas`;
     document.getElementById("strip-new")!.textContent = `${newPct}%`;
     document.getElementById("strip-new-pct")!.textContent =
-      v11TotalHigh + v11TotalCand > 0
-        ? `${totalDet} NCR (calibrated) + ${v11TotalHigh + v11TotalCand} cross-domain ` +
-          `(${v11CalHigh} high in 3 v1.2-calibrated regions, ${v11UncalHigh} uncalibrated)`
-        : `${totalNewHigh} of ${canonicalHigh} high tier new`;
+      `${totalNewHigh} of ${canonicalHigh} high-tier tiles in Greater Metro Manila`;
     document.getElementById("strip-kwp")!.textContent = fmtKwp(totalKwp);
-    document.getElementById("strip-cities")!.textContent = `${cityCount + v11RegionsWithDet}`;
+    document.getElementById("strip-cities")!.textContent = fmtInt(cityCount);
+    document.getElementById("strip-city-scope")!.textContent = `of ${cities.features.length} in the Greater Metro Manila survey`;
 
-    // Color city polygons by detection density. Cities with no detections stay
-    // light gray rather than slipping off the gradient entirely.
+    // A published zero stays on the scale. Missing rows stay gray.
     for (const f of cities.features) {
       const row = byCity.get(f.properties.name);
-      f.properties._density = row?.high_per_km2 || 0;
+      f.properties._density = row?.high_per_km2 ?? null;
       f.properties._fill = densityColor(f.properties._density, maxDensity);
       f.properties._high = row?.n_high || 0;
       f.properties._candidate = row?.n_candidate || 0;
@@ -451,11 +455,14 @@ const headerCopy = {
     }
 
     // Legend
-    document.getElementById("legend-bar")!.style.background = buildLegendGradient(maxDensity);
+    document.getElementById("legend-bar")!.style.background = buildLegendGradient();
+    document.getElementById("legend-mid")!.textContent = (maxDensity / 2).toFixed(3);
+    document.getElementById("legend-max")!.textContent = maxDensity.toFixed(3);
 
     // ---- map setup -----------------------------------------------------
 
     const map = new maplibregl.Map({
+      cooperativeGestures: true,
       container: "map",
       style: {
         version: 8,
@@ -502,14 +509,14 @@ const headerCopy = {
       map.setPaintProperty("osm", "raster-saturation", saturation);
       map.setPaintProperty("osm", "raster-contrast", brightness < 1 ? 0.08 : 0);
 
-      // The "surveyed, nothing detected" fill is baked into the feature, so a
+      // The missing-data fill is baked into the feature, so a
       // theme flip has to rewrite it and push the source again.
       const src = map.getSource("cities") as any;
       if (src && typeof src.setData === "function") {
         const fill = emptyCityFill();
         let changed = false;
         for (const f of cities.features) {
-          if ((f.properties._density || 0) === 0 && f.properties._fill !== fill) {
+          if (f.properties._density === null && f.properties._fill !== fill) {
             f.properties._fill = fill;
             changed = true;
           }
@@ -536,7 +543,9 @@ const headerCopy = {
     );
     if (typeof window !== "undefined") (window as any).__solarMapPHMap = map;
 
-    map.on("load", () => {
+    // The local survey layers and region chooser can load while the third-party
+    // basemap is still fetching tiles.
+    map.once("styledata", () => {
       // City choropleth
       map.addSource("cities", { type: "geojson", data: cities });
       map.addLayer({
@@ -576,9 +585,9 @@ const headerCopy = {
         paint: {
           "fill-color": [
             "match", ["get", "_status"],
-            "confirmed", "#3a7d44",
+            "confirmed", "#14645f",
             "candidate", "#9ca3af",
-            "#d97757",
+            "#98482f",
           ],
           "fill-opacity": [
             "interpolate", ["linear"], ["zoom"],
@@ -594,9 +603,9 @@ const headerCopy = {
         paint: {
           "line-color": [
             "match", ["get", "_status"],
-            "confirmed", "#3a7d44",
+            "confirmed", "#14645f",
             "candidate", "#9ca3af",
-            "#d97757",
+            "#98482f",
           ],
           "line-width": [
             "interpolate", ["linear"], ["zoom"],
@@ -625,10 +634,10 @@ const headerCopy = {
           ],
           "circle-color": [
             "match", ["get", "osm_status"],
-            "confirmed", "#3a7d44",
-            "#d97757",
+            "confirmed", "#14645f",
+            "#98482f",
           ],
-          "circle-stroke-color": "#ffffff",
+          "circle-stroke-color": ["match", ["get", "osm_status"], "confirmed", "#10151c", "#ffffff"],
           "circle-stroke-width": 1.2,
           "circle-opacity": [
             "interpolate", ["linear"], ["zoom"],
@@ -656,7 +665,7 @@ const headerCopy = {
             "interpolate", ["linear"], ["zoom"],
             5, 2.5, 8, 4, 11, 5.5, 14, 7,
           ],
-          "circle-color": "#2563eb",
+          "circle-color": ["case", ["==", ["get", "_calibrated"], true], "#234c74", "#665265"],
           "circle-stroke-color": "#ffffff",
           "circle-stroke-width": 1.2,
           "circle-opacity": 0.92,
@@ -673,8 +682,8 @@ const headerCopy = {
             "interpolate", ["linear"], ["zoom"],
             8, 2.5, 11, 3.5, 14, 4.5,
           ],
-          "circle-color": "#93c5fd",
-          "circle-stroke-color": "#1d4ed8",
+          "circle-color": ["case", ["==", ["get", "_calibrated"], true], "#abc9df", "#665265"],
+          "circle-stroke-color": "#234c74",
           "circle-stroke-width": 0.8,
           "circle-opacity": 0.8,
         },
@@ -721,7 +730,7 @@ const headerCopy = {
             14, 6, 17, 14,
           ],
           "circle-color": "transparent",
-          "circle-stroke-color": "#d97757",
+          "circle-stroke-color": "#98482f",
           "circle-stroke-width": 1.4,
           "circle-stroke-opacity": 0.7,
         },
@@ -800,21 +809,34 @@ const headerCopy = {
         map.on("mouseleave", lyr, () => (map.getCanvas().style.cursor = ""));
       }
 
-      // URL param routing: /map?region=cebu fits to a v1.1 region; /map?city=X
-      // keeps the NCR city-zoom path.
-      const params = new URLSearchParams(location.search);
-      const regionParam = params.get("region");
-      const matchedRegion = regionParam ? V11_REGIONS.find((r) => r.slug === regionParam) : null;
-      if (matchedRegion) {
-        // bbox is [minLon, minLat, maxLon, maxLat]
-        const [w, s, e, n] = matchedRegion.bbox;
-        map.fitBounds([[w, s], [e, n]], { padding: 40, animate: false, maxZoom: 12 });
-      } else {
-        // Initial fit to NCR franchise extent (default behaviour preserved)
-        map.fitBounds([[120.88, 14.20], [121.22, 14.85]], { padding: 30, animate: false, maxZoom: 11 });
+      const select = document.getElementById("map-region") as HTMLSelectElement;
+      const choices = [ALL_AREAS, ...surveyRegions];
+      function fitRegion(region: SurveyRegion) {
+        select.value = region.slug;
+        const [w, s, e, n] = region.bbox;
+        map.fitBounds([[w, s], [e, n]], { padding: 35, animate: false, maxZoom: 12 });
       }
+      const params = new URLSearchParams(location.search);
+      const chosen = choices.find(r => r.slug === params.get("region")) ?? surveyRegions[0];
+      fitRegion(chosen);
       const cityParam = params.get("city");
-      if (cityParam) showCity(cityParam, true);
+      if (cityParam && chosen.slug === "ncr") {
+        showCity(cityParam, true);
+      }
+
+      select.disabled = false;
+      select.addEventListener("change", () => {
+        const region = choices.find(r => r.slug === select.value);
+        if (!region) return;
+        fitRegion(region);
+        cityDetail.classList.add("hidden");
+        detDetail.classList.add("hidden");
+        empty.classList.remove("hidden");
+        const url = new URL(location.href);
+        url.searchParams.delete("city");
+        url.searchParams.set("region", region.slug);
+        history.replaceState({}, "", url);
+      });
 
       // Data layers are on the map now, so drop the loading pill.
       document.getElementById("map-loading")?.remove();
@@ -829,81 +851,94 @@ const headerCopy = {
     // off-screen. Scroll it into view (no-op on desktop where it's side-by-side).
     const scrollPanelIntoView = () => {
       if (window.matchMedia("(min-width: 768px)").matches) return;
-      document.getElementById("side-panel")?.scrollIntoView({ behavior: "smooth", block: "start" });
+      document.getElementById("side-panel")?.scrollIntoView({ block: "start" });
     };
-    const sideBack = (target: HTMLElement) => {
+    let returnTarget: HTMLElement | null = null;
+    function rememberTrigger() {
+      const trigger = document.activeElement;
+      if (trigger instanceof HTMLElement && trigger.matches("[data-city], #city-search, #map canvas")) returnTarget = trigger;
+      else returnTarget = null;
+    }
+    const sideBack = () => {
       cityDetail.classList.add("hidden");
       detDetail.classList.add("hidden");
       empty.classList.remove("hidden");
-      target.blur();
+      const url = new URL(location.href);
+      url.searchParams.delete("city");
+      history.replaceState({}, "", url);
+      (returnTarget ?? document.getElementById("city-search"))?.focus();
     };
-    document.getElementById("city-back")!.onclick = (e) => sideBack(e.currentTarget as HTMLElement);
-    document.getElementById("det-back")!.onclick = (e) => sideBack(e.currentTarget as HTMLElement);
+    document.getElementById("city-back")!.onclick = sideBack;
+    document.getElementById("det-back")!.onclick = sideBack;
 
     function showCity(rawName: string, fromUrl = false) {
-      const name = rawName.replace(/-/g, " ");
-      const row = [...byCity.values()].find(
-        (r) => r.name.toLowerCase() === name.toLowerCase() ||
-               r.name.toLowerCase().replace(/[^a-z0-9]+/g, "") === name.toLowerCase().replace(/[^a-z0-9]+/g, "")
-      );
-      if (!row) return;
+      const key = (name: string) => name.toLowerCase().replace(/[^a-z0-9]+/g, "");
+      const cityFeat = cities.features.find((f: any) => key(f.properties.name) === key(rawName));
+      if (!cityFeat) return;
+      const entry = byCity.get(cityFeat.properties.name);
+      const row = entry ?? cityFeat.properties;
+      document.getElementById("city-missing")!.hidden = !!entry;
+      for (const id of ["city-data", "city-photos", "city-csv"]) {
+        document.getElementById(id)!.hidden = !entry;
+      }
+      rememberTrigger();
       empty.classList.add("hidden");
       detDetail.classList.add("hidden");
       cityDetail.classList.remove("hidden");
 
       document.getElementById("city-name")!.textContent = row.name;
       document.getElementById("city-province")!.textContent = row.province || "Greater Metro Manila";
-      document.getElementById("city-high")!.textContent = String(row.n_high);
-      document.getElementById("city-cand")!.textContent = `+ ${row.n_candidate} lower-confidence detections`;
-      document.getElementById("city-new")!.textContent = String(row.n_new_high);
-      const newPct = row.n_high > 0 ? Math.round((row.n_new_high / row.n_high) * 100) : 0;
-      document.getElementById("city-new-pct")!.textContent =
-        row.n_high > 0 ? `${newPct}% absent from prior public maps` : "no high-confidence detections here yet";
-      document.getElementById("city-kwp")!.textContent = fmtKwp(row.sum_kwp_high);
+      if (entry) {
+        document.getElementById("city-high")!.textContent = String(row.n_high);
+        document.getElementById("city-cand")!.textContent = `+ ${row.n_candidate} lower-confidence detections`;
+        document.getElementById("city-new")!.textContent = String(row.n_new_high);
+        const newPct = row.n_high > 0 ? Math.round((row.n_new_high / row.n_high) * 100) : 0;
+        document.getElementById("city-new-pct")!.textContent =
+          row.n_high > 0 ? `${newPct}% had no OpenStreetMap solar tag within 200 m` : "no high-tier tiles in the survey";
+        document.getElementById("city-kwp")!.textContent = fmtKwp(row.sum_kwp_high);
 
-      // Density rank
-      const ranked = [...cityCounts.rows]
-        .filter((r: any) => r.high_per_km2 > 0)
-        .sort((a: any, b: any) => b.high_per_km2 - a.high_per_km2);
-      const rankIdx = ranked.findIndex((r: any) => r.name === row.name);
-      const rank = rankIdx >= 0 ? rankIdx + 1 : null;
-      document.getElementById("city-density")!.textContent = rank
-        ? `#${rank} of ${ranked.length} cities (per km²)`
-        : "no detections in this city";
-      const bar = document.getElementById("city-density-bar")!;
-      bar.style.width = rank ? `${100 - ((rank - 1) / ranked.length) * 100}%` : "0%";
+        // Density rank
+        const ranked = [...cityCounts.rows]
+          .filter((r: any) => r.high_per_km2 > 0)
+          .sort((a: any, b: any) => b.high_per_km2 - a.high_per_km2);
+        const rankIdx = ranked.findIndex((r: any) => r.name === row.name);
+        const rank = rankIdx >= 0 ? rankIdx + 1 : null;
+        document.getElementById("city-density")!.textContent = rank
+          ? `#${rank} of ${ranked.length} cities (per km²)`
+          : "0 high-tier tiles";
+        const bar = document.getElementById("city-density-bar")!;
+        bar.style.width = rank ? `${100 - ((rank - 1) / ranked.length) * 100}%` : "0%";
 
-      // Top 3 building thumbnails for this city
-      const cityBuildings = perBuilding.features
-        .filter((f: any) => {
-          // Match by tile_id falling in detections with this city
-          const tids = f.properties.tile_ids || [f.properties.tile_id];
-          for (const tid of tids) {
-            const det = detections.features.find((d: any) => d.properties.tile_id === tid);
-            if (det && det.properties.lgu_name === row.name) return true;
-          }
-          return false;
-        })
-        .filter((f: any) => (f.properties.tile_score || 0) >= 0.85)
-        .sort((a: any, b: any) => Number(b.properties.kwp_estimate) - Number(a.properties.kwp_estimate))
-        .slice(0, 3);
+        // Top 3 building thumbnails for this city
+        const cityBuildings = perBuilding.features
+          .filter((f: any) => {
+            // Match by tile_id falling in detections with this city
+            const tids = f.properties.tile_ids || [f.properties.tile_id];
+            for (const tid of tids) {
+              const det = detections.features.find((d: any) => d.properties.tile_id === tid);
+              if (det && det.properties.lgu_name === row.name) return true;
+            }
+            return false;
+          })
+          .filter((f: any) => (f.properties.tile_score || 0) >= 0.85)
+          .sort((a: any, b: any) => Number(b.properties.kwp_estimate) - Number(a.properties.kwp_estimate))
+          .slice(0, 3);
 
-      const thumbsEl = document.getElementById("city-thumbs")!;
-      thumbsEl.innerHTML = cityBuildings
-        .map((f: any) => {
-          const [lon, lat] = representativePoint(f.geometry);
-          const url = esriThumbUrl(lat, lon, 220, 0.0007);
-          return `<a href="https://www.openstreetmap.org/way/${f.properties.building_osm_id}" target="_blank" rel="noopener" class="block aspect-square bg-ink-300/10 overflow-hidden border border-ink-300/30 no-underline" title="${Math.round(Number(f.properties.kwp_estimate))} kWp">
-            <img src="${url}" alt="rooftop" class="w-full h-full object-cover" loading="lazy" />
-          </a>`;
-        })
-        .join("") || `<p class="text-[11px] text-ink-500 col-span-3">No SAM-matched buildings yet for this city; click any orange polygon on the map.</p>`;
+        const thumbsEl = document.getElementById("city-thumbs")!;
+        thumbsEl.innerHTML = cityBuildings
+          .map((f: any) => {
+            const [lon, lat] = representativePoint(f.geometry);
+            const url = esriThumbUrl(lat, lon, 220, 0.0007);
+            return `<a href="https://www.openstreetmap.org/way/${f.properties.building_osm_id}" target="_blank" rel="noopener" class="block aspect-square bg-ink-300/10 overflow-hidden border border-ink-300/30 no-underline" title="${Math.round(Number(f.properties.kwp_estimate))} kWp">
+              <img src="${url}" alt="rooftop" class="w-full h-full object-cover" loading="lazy" />
+            </a>`;
+          })
+          .join("") || `<p class="text-xs text-ink-500 col-span-3">No SAM-matched buildings yet for this city; select a building on the map.</p>`;
+      }
 
       // Zoom button
       const zoomBtn = document.getElementById("city-zoom-btn") as HTMLButtonElement;
-      zoomBtn.onclick = () => {
-        const cityFeat = cities.features.find((f: any) => f.properties.name === row.name);
-        if (!cityFeat) return;
+      const fitCity = () => {
         // Compute bbox
         let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
         const visit = (c: any) => {
@@ -911,64 +946,71 @@ const headerCopy = {
           for (const x of c) visit(x);
         };
         visit(cityFeat.geometry.coordinates);
-        map.fitBounds([[minX, minY], [maxX, maxY]], { padding: 60, maxZoom: 14 });
+        map.fitBounds([[minX, minY], [maxX, maxY]], { padding: 60, maxZoom: 14, animate: false });
       };
+      zoomBtn.onclick = fitCity;
+      fitCity();
 
       // CSV link
       const csv = document.getElementById("city-csv") as HTMLAnchorElement;
-      const cityDets = detections.features.filter((f: any) => f.properties.lgu_name === row.name);
-      const csvText = "tile_id,score,tier,osm_status,lat,lon,kwp_estimate\n" + cityDets.map((f: any) => {
-        const [lon, lat] = f.geometry.coordinates;
-        return [f.properties.tile_id, f.properties.score, f.properties.tier, f.properties.osm_status, lat, lon, f.properties.kwp_estimate || ""].join(",");
-      }).join("\n");
-      csv.href = `data:text/csv;charset=utf-8,${encodeURIComponent(csvText)}`;
-      csv.download = `solar-map-ph-${row.name.toLowerCase().replace(/\s+/g, "-")}.csv`;
+      if (entry) {
+        const cityDets = detections.features.filter((f: any) => f.properties.lgu_name === row.name);
+        const csvText = "tile_id,score,tier,osm_status,lat,lon,kwp_estimate\n" + cityDets.map((f: any) => {
+          const [lon, lat] = f.geometry.coordinates;
+          return [f.properties.tile_id, f.properties.score, f.properties.tier, f.properties.osm_status, lat, lon, f.properties.kwp_estimate || ""].join(",");
+        }).join("\n");
+        csv.href = `data:text/csv;charset=utf-8,${encodeURIComponent(csvText)}`;
+        csv.download = `solar-map-ph-${row.name.toLowerCase().replace(/\s+/g, "-")}.csv`;
+      } else {
+        csv.removeAttribute("href");
+      }
 
       if (!fromUrl) {
+        document.getElementById("city-back")!.focus();
         const url = new URL(location.href);
+        url.searchParams.set("region", "ncr");
         url.searchParams.set("city", row.name.toLowerCase().replace(/\s+/g, "-"));
+        (document.getElementById("map-region") as HTMLSelectElement).value = "ncr";
         history.replaceState({}, "", url.toString());
       }
     }
 
     function showV11Detection(props: any, lat: number, lon: number) {
+      rememberTrigger();
       empty.classList.add("hidden");
       cityDetail.classList.add("hidden");
       detDetail.classList.remove("hidden");
+      document.getElementById("det-back")!.focus({preventScroll:true});
 
       const isCal = !!props._calibrated;
-      const score = Number((isCal ? props.score_calibrated : props.score) ?? 0);
-      const tier = props.tier || (score >= 0.85 ? "high" : score >= 0.70 ? "candidate" : "low_confidence");
-      const tierColor = tier === "high" ? "#2563eb" : tier === "candidate" ? "#93c5fd" : "#c7d2e8";
-      const calTag = isCal ? "CALIBRATED" : "CROSS-DOMAIN";
-      const tierLabel = tier === "high" ? `HIGH (${calTag})` : tier === "candidate" ? `CANDIDATE (${calTag})` : `LOW-CONFIDENCE (${calTag})`;
+      const score = isCal ? props.score_calibrated : props.score;
+      const tier = props.tier;
+      const tierColor = !isCal ? "#665265" : tier === "high" ? "#234c74" : "#dbe6f5";
+      const tierLabel = !isCal ? "REVIEW CANDIDATE" : tier === "high" ? "CALIBRATED HIGH TIER" :
+        tier === "candidate" ? "CALIBRATED CANDIDATE" : "BELOW CANDIDATE TIER";
       const region = props._region_display || props.region || "v1.1 region";
 
       document.getElementById("det-thumb")!.setAttribute("src", esriThumbUrl(lat, lon, 360, 0.0011));
       const badge = document.getElementById("det-tier-badge")!;
       badge.style.background = tierColor;
+      badge.style.color = isCal && tier !== "high" ? "#182537" : "#fff";
       badge.textContent = tierLabel;
 
       document.getElementById("det-city")!.textContent =
         props.lgu_name ? `${props.lgu_name} - ${region}` : region;
       document.getElementById("det-headline")!.textContent =
-        `Cross-domain detection in ${region}`;
+        `Image tile in ${region}`;
       document.getElementById("det-desc")!.textContent = isCal
-        ? `Tile-granularity detection with a v1.2 per-domain calibrated probability ` +
-          `(Platt fit on a scan-realistic holdout; conservative lower bound). The ` +
-          `detection set is clf_v4-selected (recall clf_v4-bounded; no re-scan). ` +
-          `See /regions and /methodology for context.`
-        : `Tile-granularity detection from the cross-domain classifier. This region ` +
-          `has too few labels for a per-domain calibration, so it ships as an ` +
-          `honest candidate inventory with no precision claim. See /regions.`;
+        ? "The score uses local calibration on previously selected tiles. A 240 m tile may contain several roofs or other surfaces."
+        : "The score uses the NCR model without local calibration. Review the imagery to check for solar.";
       const kwp = Number(props.kwp_estimate ?? 0);
-      document.getElementById("det-score")!.textContent = score ? `${Math.round(score * 100)}%` : "-";
+      document.getElementById("det-score")!.textContent =
+        typeof score === "number" && Number.isFinite(score) ? `${score.toFixed(2)} (${isCal ? "local calibration" : "no local calibration"})` : "Unavailable";
       document.getElementById("det-kwp")!.textContent = kwp > 0 ? `~${kwp.toFixed(0)} kWp (SAM est.)` : "n/a";
       document.getElementById("det-btype")!.textContent = "n/a (tile-level)";
       document.getElementById("det-area")!.textContent = "n/a (tile-level)";
-      document.getElementById("det-osm")!.textContent = isCal
-        ? "per-domain calibrated (v1.2)"
-        : "uncalibrated, candidate inventory";
+      document.getElementById("det-osm")!.textContent = props.osm_status === "confirmed" ? "Within 200 m" :
+        props.osm_status === "new" ? "No tag within 200 m" : "Unavailable";
 
       const osmLink = document.getElementById("det-osm-link") as HTMLAnchorElement;
       osmLink.href = `https://www.openstreetmap.org/?mlat=${lat}&mlon=${lon}&zoom=18`;
@@ -977,19 +1019,22 @@ const headerCopy = {
     }
 
     function showDetection(props: any, lat: number, lon: number) {
+      rememberTrigger();
       empty.classList.add("hidden");
       cityDetail.classList.add("hidden");
       detDetail.classList.remove("hidden");
+      document.getElementById("det-back")!.focus({preventScroll:true});
 
       const isOrphan = !!props._orphan;
       const status = props._status || (isOrphan ? (props.osm_status === "confirmed" ? "confirmed" : "new") : "new");
-      const tierColor = status === "confirmed" ? "#3a7d44" : status === "candidate" ? "#9ca3af" : "#d97757";
-      const tierLabel = status === "confirmed" ? "CORROBORATED" : status === "candidate" ? "LOWER CONFIDENCE" : "NEWLY IDENTIFIED";
+      const tierColor = status === "confirmed" ? "#14645f" : status === "candidate" ? "#9ca3af" : "#98482f";
+      const tierLabel = status === "confirmed" ? "NEAR AN OSM SOLAR TAG" : status === "candidate" ? "LOWER CONFIDENCE" : "NO NEARBY OSM SOLAR TAG";
 
       const halfDeg = isOrphan ? 0.0011 : 0.0007;
       document.getElementById("det-thumb")!.setAttribute("src", esriThumbUrl(lat, lon, 360, halfDeg));
       const badge = document.getElementById("det-tier-badge")!;
       badge.style.background = tierColor;
+      badge.style.color = status === "candidate" ? "#182537" : "#fff";
       badge.textContent = tierLabel;
 
       document.getElementById("det-city")!.textContent =
@@ -1001,7 +1046,7 @@ const headerCopy = {
           "The model identifies panels at this location, but our public-mapping data doesn't include a building outline here for the segmentation step to trace. Likely either an unmapped building or panels on a non-standard structure. Click 'see this rooftop' to inspect the satellite imagery directly.";
       } else {
         const kwp = Number(props.kwp_estimate);
-        const buildingType = (props.building_type || "new").toString();
+        const buildingType = (props.building_type || "unspecified").toString();
         document.getElementById("det-headline")!.textContent = `${fmtKwp(kwp)} on ${articleFor(buildingType)} ${buildingType} roof`;
         document.getElementById("det-desc")!.textContent = buildingDescription(props, status);
       }
@@ -1016,7 +1061,7 @@ const headerCopy = {
         ? `${Math.round(Number(props.panel_area_m2))} m²`
         : "-";
       document.getElementById("det-osm")!.textContent =
-        status === "confirmed" ? "corroborated within 200 m" : status === "candidate" ? "below threshold" : "no prior record";
+        status === "confirmed" ? "Within 200 m" : status === "candidate" ? "Unavailable" : "No tag within 200 m";
 
       const osmLink = document.getElementById("det-osm-link") as HTMLAnchorElement;
       osmLink.href = props.building_osm_id
@@ -1036,8 +1081,8 @@ const headerCopy = {
     topListEl.innerHTML = topByCount.slice(0, 5).map((r: any) => {
       const slug = r.name.toLowerCase().replace(/\s+/g, "-");
       return `<li class="grid grid-cols-[1fr_auto] items-baseline gap-2">
-        <a href="?city=${encodeURIComponent(slug)}" class="text-ink-900 hover:text-accent-steel no-underline truncate" data-city="${r.name}">${r.name}</a>
-        <span class="font-mono tabular-nums text-ink-500 text-[11px]">${r.n_high} <span class="text-[#d97757]">(${r.n_new_high} newly identified)</span></span>
+        <a href="?city=${encodeURIComponent(slug)}" class="text-ink-900 hover:text-accent-steel no-underline" data-city="${r.name}">${r.name}</a>
+        <span class="font-mono tabular-nums text-ink-500 text-xs">${r.n_high} <span class="text-accent-coral-dark">(${r.n_new_high} untagged)</span></span>
       </li>`;
     }).join("");
     topListEl.querySelectorAll("a[data-city]").forEach((a) => {
@@ -1058,7 +1103,7 @@ const headerCopy = {
           <span class="relative z-10">${r.name}</span>
           <span class="absolute inset-y-0 left-0 bg-accent-steel/15 rounded-sm" style="width: ${pct.toFixed(1)}%"></span>
         </a>
-        <span class="font-mono tabular-nums text-ink-900 text-right">${r.n_high} <span class="text-[10px] text-[#d97757]">(${r.n_new_high} new)</span></span>
+        <span class="font-mono tabular-nums text-ink-900 text-right">${r.n_high} <span class="text-xs text-accent-coral-dark">(${r.n_new_high} without tag)</span></span>
       </li>`;
     }).join("");
 
@@ -1073,7 +1118,7 @@ const headerCopy = {
           <span class="relative z-10">${r.name}</span>
           <span class="absolute inset-y-0 left-0 bg-accent-coral/20 rounded-sm" style="width: ${pct.toFixed(1)}%"></span>
         </a>
-        <span class="font-mono tabular-nums text-ink-900 text-right">${r.n_high}<span class="text-[10px] text-ink-500"> in ${r.area_km2} km²</span></span>
+        <span class="font-mono tabular-nums text-ink-900 text-right">${r.n_high}<span class="text-xs text-ink-500"> in ${r.area_km2} km²</span></span>
       </li>`;
     }).join("");
 
@@ -1082,36 +1127,21 @@ const headerCopy = {
         a.addEventListener("click", (e) => {
           e.preventDefault();
           showCity((a as HTMLElement).dataset.city || "");
-          document.getElementById("map")?.scrollIntoView({ behavior: "smooth" });
+
         });
       });
     });
 
     // ---- city search (jump to a city) ----------------------------------
-    // Reuses the existing city-focus path: showCity() refreshes the panel and
-    // re-wires the zoom-to-detections button to this city's fitBounds, so we
-    // click it to fly the map there. Dependency-free; options come from the
-    // same city_detection_counts rows the lists use.
     const searchInput = document.getElementById("city-search") as HTMLInputElement | null;
     const searchOptions = document.getElementById("city-search-options");
     if (searchOptions) {
-      searchOptions.innerHTML = [...cityCounts.rows]
-        .sort((a: any, b: any) => b.n_high - a.n_high)
+      searchOptions.innerHTML = cities.features.map((f: any) => f.properties)
+        .sort((a: any, b: any) => a.name.localeCompare(b.name))
         .map((r: any) => `<option value="${r.name}"></option>`)
         .join("");
     }
-    const focusCity = (raw: string) => {
-      const name = raw.trim();
-      if (!name) return;
-      const row = [...byCity.values()].find(
-        (r) => r.name.toLowerCase() === name.toLowerCase() ||
-               r.name.toLowerCase().replace(/[^a-z0-9]+/g, "") === name.toLowerCase().replace(/[^a-z0-9]+/g, "")
-      );
-      if (!row) return;
-      showCity(row.name);
-      (document.getElementById("city-zoom-btn") as HTMLButtonElement | null)?.click();
-      document.getElementById("map")?.scrollIntoView({ behavior: "smooth" });
-    };
+    const focusCity = (raw: string) => { if (raw.trim()) showCity(raw.trim()); };
     if (searchInput) {
       searchInput.addEventListener("keydown", (e) => {
         if (e.key === "Enter") { e.preventDefault(); focusCity(searchInput.value); }
@@ -1161,17 +1191,17 @@ const headerCopy = {
       return `<article class="border border-ink-300/40 bg-surface overflow-hidden flex flex-col">
         <div class="relative aspect-square bg-ink-300/10 overflow-hidden">
           <img src="${url}" alt="rooftop in ${cityName}" class="w-full h-full object-cover" loading="lazy" />
-          <div class="absolute top-2 left-2 bg-[#d97757] text-white px-2 py-0.5 text-[10px] font-mono uppercase tracking-wider">#${i + 1}</div>
+          <div class="absolute top-2 left-2 bg-[#98482f] text-white px-2 py-0.5 text-xs font-mono">#${i + 1}</div>
         </div>
         <div class="p-4 flex-1 flex flex-col">
-          <p class="text-[10px] uppercase tracking-wider text-ink-500 font-mono">${province || "-"}</p>
+          <p class="text-xs text-ink-500 font-mono">${province || "-"}</p>
           <h3 class="text-lg font-semibold text-ink-900 mt-0.5 mb-1 leading-tight">${cityName}</h3>
           <p class="text-xs text-ink-500 mb-3 leading-relaxed">${buildingDescription(p, installStatus)}</p>
-          <dl class="grid grid-cols-2 gap-y-1 gap-x-3 text-[11px] font-mono tabular-nums mt-auto">
+          <dl class="grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_auto] gap-y-1 gap-x-3 text-xs font-mono tabular-nums mt-auto">
             <dt class="text-ink-500">capacity</dt><dd class="text-right text-ink-900">${kwp}</dd>
-            <dt class="text-ink-500">type</dt><dd class="text-right text-ink-900">${p.building_type || "new"}</dd>
+            <dt class="text-ink-500">type</dt><dd class="text-right text-ink-900">${p.building_type || "Unspecified"}</dd>
           </dl>
-          <a href="https://www.openstreetmap.org/way/${p.building_osm_id}" target="_blank" rel="noopener" class="text-[10px] font-mono uppercase tracking-wider text-accent-steel hover:text-ink-900 mt-3 self-start no-underline">view OSM &rarr;</a>
+          <a href="https://www.openstreetmap.org/way/${p.building_osm_id}" target="_blank" rel="noopener" class="text-xs font-mono text-accent-steel hover:text-ink-900 mt-3 self-start no-underline">view OSM &rarr;</a>
         </div>
       </article>`;
     }).join("");
@@ -1185,13 +1215,23 @@ const headerCopy = {
       map.innerHTML =
         '<div class="flex flex-col items-center justify-center h-full gap-3 p-6 text-center">' +
         '<p class="text-sm text-ink-700">Map data failed to load.</p>' +
-        '<button type="button" onclick="location.reload()" class="inline-flex items-center justify-center px-4 py-2 border border-ink-900 text-ink-900 text-[11px] font-mono uppercase tracking-wider hover:bg-ink-900 hover:text-paper">Reload</button>' +
+        '<button type="button" onclick="location.reload()" class="inline-flex items-center justify-center px-4 py-2 border border-ink-900 text-ink-900 text-xs font-mono hover:bg-ink-900 hover:text-paper">Reload</button>' +
         "</div>";
     }
   });
 </script>
 
 <style>
+  #top-installs-grid :global(dd) { overflow-wrap:anywhere }
+  @media (max-width:639px) {
+    #top-installs-grid :global(dd) { text-align:left; margin-bottom:.4rem }
+  }
+  #map :global(.maplibregl-ctrl-group button) { width:44px; height:44px }
+  #map :global(.maplibregl-ctrl-group button:focus-visible) { outline:3px solid #185798; outline-offset:-3px }
+  #map :global(.maplibregl-ctrl-attrib a) { overflow-wrap:normal }
+  :global([data-city]), #city-csv, :global(#top-installs-grid a), #side-panel a { display:flex; min-height:44px; align-items:center }
+  #city-search, #map-region { border-color:rgb(var(--ink-300)); max-width:100%; font-size:1rem }
+  #side-panel #city-csv[hidden] { display:none }
   :global(.maplibregl-popup-content) {
     padding: 0 !important;
     border-radius: 0 !important;

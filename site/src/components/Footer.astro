@@ -7,32 +7,30 @@ const year = new Date().getFullYear();
     <div>
       <p class="text-ink-700 font-medium">SolarMap.PH</p>
       <p>
-        Open-source rooftop solar detection from public satellite imagery. Coverage: {citiesWithDetections} cities across Greater Metro Manila, plus {crossDomainRegions} regional franchises outside it. Free homeowner roof-lookup tool. Code MIT, data CC-BY-4.0. Not affiliated with Manila Electric Company.
+        Open-source rooftop solar detection from public satellite imagery. Detections in {citiesWithDetections} Greater Metro Manila cities and municipalities, plus {crossDomainRegions} other survey areas. Code MIT, original survey data CC BY 4.0. Not affiliated with Manila Electric Company.
       </p>
     </div>
     <div>
-      <p class="text-ink-700 font-medium">What this isn't</p>
+      <p class="text-ink-700 font-medium">Before installation</p>
       <p>
-        Engineering advice. Site survey is your installer's job. The tool uses mapped roof area and the dated Meralco rate to show an illustrative annual no-export scenario, and surfaces verified case studies; it doesn't replace a structural assessment, exact orientation reading, or a real quote.
+        Check roof condition, shade, pricing, daytime demand and utility requirements with your installer. These estimates cannot establish structural suitability or grid approval.
       </p>
     </div>
     <div>
       <p class="text-ink-700 font-medium">Found a bug?</p>
       <p>
-        Open an issue or PR on <a href="https://github.com/xmpuspus/solar-map-ph" class="no-underline text-ink-700 hover:text-ink-900">GitHub</a>. Especially welcome: verified rooftop solar locations not in our case studies, LGU permit data not in our table, missing addresses.
+        <a href="https://github.com/xmpuspus/solar-map-ph/issues/new">Report a bug on GitHub</a>. Keep home addresses, roof images and account numbers out of public issues.
       </p>
     </div>
     <div>
       <p class="text-ink-700 font-medium">Privacy &amp; takedown</p>
       <p>
-        <a href="/privacy" class="no-underline text-ink-700 hover:text-ink-900">Privacy &amp; responsible use</a> &middot;
-        <a href="/faq" class="no-underline text-ink-700 hover:text-ink-900">FAQ</a> &middot;
-        <a href="https://github.com/xmpuspus/solar-map-ph/issues/new?labels=takedown&amp;template=takedown.md" class="no-underline text-ink-700 hover:text-ink-900">request takedown</a>. DPO: xpuspus@gmail.com.
+        <a href="/privacy">Privacy and responsible use</a> · <a href="/faq">FAQ</a>. For a private takedown request, email <a href="mailto:xpuspus@gmail.com?subject=Takedown%20request">xpuspus@gmail.com</a>.
       </p>
     </div>
     <div class="md:col-span-4 text-xs text-ink-500 pt-4 border-t border-ink-300/20 leading-relaxed">
       <p class="mb-1">
-        All data sourced from public records (Esri World Imagery, OpenStreetMap, ESA, Microsoft, NOAA, NASA). SolarMap.PH computes statistical indicators only. Patterns may have legitimate explanations. Imagery &copy; Esri, Maxar, Earthstar Geographics. Building data &copy; OpenStreetMap contributors. ODbL.
+        Sources include NASA POWER, the Philippine DOE, Meralco, ESA, Microsoft and NOAA. Imagery &copy; Esri, Maxar, Earthstar Geographics. Building data &copy; OpenStreetMap contributors. ODbL.
       </p>
       <p>
         &copy; {year} SolarMap.PH. Survey vintage {surveyQuarter}, generated {surveyGeneratedDate}. Cite as: SolarMap.PH ({surveyQuarter}), https://github.com/xmpuspus/solar-map-ph.

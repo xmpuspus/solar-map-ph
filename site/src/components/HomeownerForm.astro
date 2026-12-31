@@ -9,6 +9,11 @@ import BilledEnergy from "./BilledEnergy.astro";
 import { clientTariff } from "../data/tariff";
 ---
 <script is:inline type="application/json" id="me-tariff-data" set:html={JSON.stringify(clientTariff)}></script>
+<style>
+  #me-results :global(summary.flex) { gap:.6rem }
+  #me-results :global(summary.flex)::after { content:"+"; font-size:1.2rem }
+  #me-results :global(details[open] > summary.flex)::after { content:"−" }
+</style>
 <template id="me-detection-context">
   <p class="mb-3">
     SolarMap.PH satellite detection layer{detectionGeneratedDate && ` generated ${detectionGeneratedDate} (UTC)`}.
@@ -20,10 +25,9 @@ import { clientTariff } from "../data/tariff";
     <label class="text-sm text-ink-700" for="me-address">Your city or municipality</label>
     <input
       id="me-address"
-      name="address"
       type="text"
       required
-      placeholder="Start typing: Quezon City, Makati, Antipolo, Bacoor, Calamba..."
+      placeholder="Try Quezon City or Makati" aria-describedby="me-status"
       class="w-full border border-ink-300 rounded-md px-3 py-2 text-sm bg-surface"
       autocomplete="off"
       list="franchise-cities"
@@ -37,9 +41,8 @@ import { clientTariff } from "../data/tariff";
       <label class="text-sm text-ink-700" for="me-roof">Approximate roof area (m&sup2;)</label>
       <input
         id="me-roof"
-        name="roof"
         required
-        type="number"
+        type="number" inputmode="decimal"
         min="20"
         max="500"
         value="80"
@@ -51,21 +54,21 @@ import { clientTariff } from "../data/tariff";
       <label class="text-sm text-ink-700" for="me-bill">Monthly Meralco bill (₱)</label>
       <input
         id="me-bill"
-        name="bill"
         required
-        type="number"
+        type="number" inputmode="decimal"
         min="500"
         max="100000"
         value="8000"
-        step="100"
+        step="any"
         class="w-full border border-ink-300 rounded-md px-3 py-2 text-sm bg-surface font-mono tabular-nums"
       />
     </div>
     <BilledEnergy id="me-kwh" />
   </div>
 
-  <div class="flex items-center justify-between">
-    <button type="submit" class="btn">Estimate &rarr;</button>
+  <div class="flex flex-wrap gap-3 items-center">
+    <noscript>Enable JavaScript to calculate this estimate on your device.</noscript>
+    <button type="submit" disabled class="btn">Estimate &rarr;</button>
     <span id="me-status" role="status" class="text-xs text-ink-500"></span>
   </div>
 </form>
@@ -73,6 +76,7 @@ import { clientTariff } from "../data/tariff";
 <div id="me-results" class="hidden max-w-3xl mx-auto px-6 mt-10"></div>
 
 <script>
+  import { roofLimit } from "../data/planning";
   import { selectCity, validBoundaries } from "../data/city-selection";
   import { citySurvey } from "../data/city-survey";
   import { energySummary, noExportSummary } from "../data/no-export";
@@ -89,6 +93,7 @@ import { clientTariff } from "../data/tariff";
     installHigh: number;
     installAsOfLabel: string;
     yieldKwhPerKwpPerYear: number;
+    performancePercent: number;
   };
   const MERALCO_RATE_PHP_PER_KWH = TARIFF.ratePhpPerKwh;
   const RATE_AS_OF = TARIFF.rateAsOfLabel;
@@ -96,16 +101,6 @@ import { clientTariff } from "../data/tariff";
   const INSTALL_COST_LOW = TARIFF.installLow;
   const INSTALL_COST_HIGH = TARIFF.installHigh;
   const INSTALL_AS_OF = TARIFF.installAsOfLabel;
-  const KWP_PER_M2 = 0.15;
-
-  // The bundled baseline is unchanged at 14.65° N.
-  const PH_KWH_PER_KWP_PER_YEAR = TARIFF.yieldKwhPerKwpPerYear;
-
-  function estimateAnnualKwh(lat: number, _lon: number, kwp: number): number {
-    const adjust = 1 + (14.65 - lat) * 0.015;
-    return kwp * PH_KWH_PER_KWP_PER_YEAR * adjust;
-  }
-
   let cachedBoundaries: any | null = null;
   async function loadBoundaries() {
     if (cachedBoundaries) return cachedBoundaries;
@@ -182,26 +177,22 @@ import { clientTariff } from "../data/tariff";
   }
 
   async function loadGeoJSON(quarter: string) {
-    const r = await fetch(`${DATA_BASE}/solar_map_ph_${quarter}.geojson`);
-    if (!r.ok) return null;
-    return r.json();
+    try {
+      const r = await fetch(`${DATA_BASE}/solar_map_ph_${quarter}.geojson`);
+      if (!r.ok) return null;
+      const data = await r.json();
+      return Array.isArray(data?.features) ? data : null;
+    } catch {
+      return null;
+    }
   }
 
   function fmtCurrency(n: number): string {
     return `₱${Math.round(n).toLocaleString()}`;
   }
 
-  function bandLabel(score: number | null | undefined): { label: string; tone: string } {
-    if (score === null || score === undefined || Number.isNaN(score)) return { label: "no signal", tone: "text-ink-500" };
-    if (score >= 1.0) return { label: "strong solar-growth signal vs peer cities", tone: "text-accent-steel font-semibold" };
-    if (score >= 0.5) return { label: "above-average signal vs peer cities", tone: "text-accent-steel" };
-    if (score > -0.5) return { label: "near the franchise baseline", tone: "text-ink-500" };
-    if (score > -1.0) return { label: "below the franchise baseline", tone: "text-accent-coral-dark" };
-    return { label: "well below the franchise baseline", tone: "text-accent-coral-dark font-semibold" };
-  }
-
   function renderResults(opts: {
-    address: string;
+    area: number;
     cityName: string | null;
     cityProps: any;
     survey: ReturnType<typeof citySurvey>;
@@ -221,12 +212,13 @@ import { clientTariff } from "../data/tariff";
     root.classList.remove("hidden");
     root.innerHTML = `
       <div class="border border-ink-300/40 bg-surface p-6 md:p-8">
-        <p class="text-xs uppercase tracking-wider text-ink-500 mb-2">${cityName ?? "your roof"} &middot; ${kwp.toFixed(1)} kWp roof-area scenario</p>
-        <p>${noExportSummary(annualKwh ?? 0, MERALCO_RATE_PHP_PER_KWH, monthlyBillPhp)}</p>
+        <h2 tabindex="-1" class="text-lg mb-2">${cityName ?? "Your roof"} &middot; ${kwp.toFixed(1)} kWp roof-area scenario</h2>
+        <p>${noExportSummary(annualKwh ?? 0, MERALCO_RATE_PHP_PER_KWH, monthlyBillPhp, billedEnergy.value)}</p>
         ${energySummary(annualKwh ?? 0, billedEnergy.value)}
+        <a class="btn my-3 no-underline" href="/compare#bill=${monthlyBillPhp}&amp;area=${opts.area}${billedEnergy.value ? "&amp;kwh=" + billedEnergy.valueAsNumber : ""}">Compare system sizes and quotes →</a>
         <p class="mt-3">Estimated installation cost: ${fmtCurrency(installCost)}.</p>
         <p class="text-xs text-ink-500 mt-3">
-          Estimates only. The bundled yield of ${PH_KWH_PER_KWP_PER_YEAR} kWh/kWp/yr is adjusted for the city’s representative latitude. We use the ${RATE_AS_OF} Meralco residential rate, which Meralco resets monthly. Install cost is ${fmtCurrency(INSTALL_COST_PHP_PER_KWP)}/kWp, mid-range for a ${fmtCurrency(INSTALL_COST_LOW)} to ${fmtCurrency(INSTALL_COST_HIGH)} market as of ${INSTALL_AS_OF}. Talk to a certified installer before deciding.
+          We assume 80% usable roof area at 0.15 kWp/m². NASA POWER sunlight for Greater Metro Manila at ${TARIFF.performancePercent}% performance gives ${Math.round(TARIFF.yieldKwhPerKwpPerYear)} kWh/kWp/yr. <a href="/methodology#planner">Calculation</a>. We use the ${RATE_AS_OF} Meralco residential rate, which Meralco resets monthly. Install cost is ${fmtCurrency(INSTALL_COST_PHP_PER_KWP)}/kWp, mid-range for a ${fmtCurrency(INSTALL_COST_LOW)} to ${fmtCurrency(INSTALL_COST_HIGH)} market as of ${INSTALL_AS_OF}. Talk to a certified installer before deciding.
         </p>
       </div>
 
@@ -313,20 +305,20 @@ import { clientTariff } from "../data/tariff";
     const version = selectionVersion;
     const status = document.getElementById("me-status")!;
     status.textContent = "Looking up your city...";
-    const form = ev.currentTarget as HTMLFormElement;
-    const data = new FormData(form);
-    const address = String(data.get("address") || "").trim();
-    const roof = parseFloat(String(data.get("roof") ?? ""));
-    const bill = parseFloat(String(data.get("bill") ?? ""));
+    const input = (id: string) => document.getElementById("me-" + id) as HTMLInputElement;
+    const address = input("address").value.trim();
+    const roof = input("roof").valueAsNumber;
+    const bill = input("bill").valueAsNumber;
     const geo = await geocodeLocal(address);
     if (version !== selectionVersion) return;
     if (typeof geo === "string") {
       status.textContent = geo;
+      document.getElementById("me-address")!.focus();
       return;
     }
-    const kwp = roof * KWP_PER_M2;
+    const kwp = roofLimit(roof);
     status.textContent = "Computing...";
-    const annualKwh = estimateAnnualKwh(geo.lat, geo.lon, kwp);
+    const annualKwh = kwp * TARIFF.yieldKwhPerKwpPerYear;
 
     const manifest = await loadManifest();
     let cityProps: any = {};
@@ -339,13 +331,14 @@ import { clientTariff } from "../data/tariff";
         if (found) cityProps = found.properties;
       }
     }
+    if (!cityProps?.policy) cityProps = { policy: { lgu_permit_fee_php: null, permit_data_status: "unavailable" } };
     const counts = await fetch(`${DATA_BASE}/city_detection_counts.json`)
       .then(r => r.ok ? r.json() : null)
       .catch(() => null);
 
     if (version !== selectionVersion) return;
     renderResults({
-      address: geo.display_name,
+      area: roof,
       cityName,
       cityProps,
       survey: citySurvey(counts, cityName),
@@ -354,10 +347,14 @@ import { clientTariff } from "../data/tariff";
       monthlyBillPhp: bill,
     });
     status.textContent = "";
+    const heading = document.querySelector<HTMLElement>("#me-results h2")!;
+    heading.focus({preventScroll:true});
+    heading.scrollIntoView({block:"start"});
   }
 
   document.getElementById("me-form")!.addEventListener("input", clearSelection);
   document.getElementById("me-form")!.addEventListener("submit", onSubmit);
+  document.querySelector<HTMLButtonElement>("#me-form [type=submit]")!.disabled = false;
   populateDatalist();
 
   const params = new URLSearchParams(location.search);

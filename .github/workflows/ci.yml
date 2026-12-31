@@ -30,8 +30,8 @@ jobs:
       - name: Install
         run: pnpm install --frozen-lockfile
 
-      - name: Check no-export bill ceiling
-        run: node --test tests/no-export.test.mjs
+      - name: Check solar generation and bill limits
+        run: node --test tests/no-export.test.mjs tests/planning.test.mjs
 
       - name: Type-check
         run: pnpm typecheck
@@ -40,7 +40,7 @@ jobs:
         run: pnpm build
 
       - name: Exercise built calculators offline in Chrome
-        run: node --test tests/calculators.browser.mjs
+        run: node --test tests/*.browser.mjs
 
   pipeline:
     name: pipeline (python)
@@ -70,11 +70,7 @@ jobs:
 
       - name: Pipeline dry-run (to /tmp, leaves committed output untouched)
         run: |
-          python pipeline.py --quarter 2026Q2 --baseline 2022 --dry-run
-          # Dry-run writes a 0-feature stub with dry_run=true. The committed
-          # production GeoJSON has 61 features. We don't want CI to overwrite
-          # it, so checkout-restore after the dry-run.
-          git checkout -- ../site/public/data/solar_map_ph_2026Q2.geojson || true
+          python pipeline.py --quarter 2026Q2 --baseline 2022 --dry-run --out-dir "$RUNNER_TEMP/solar-dry-run"
 
       - name: Validate committed production GeoJSON
         run: |
