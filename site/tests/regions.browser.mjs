@@ -39,7 +39,8 @@ async function offlinePage(t, { mobile = false, failedRegion = "", missingScore 
     if (path.origin === origin) {
       if (missingScore && path.pathname === "/data/rooftop_solar_cebu.geojson") {
         const layer = source("cebu");
-        const tile = layer.features.find(f => f.properties.tier === "high");
+        const [tile, invalid] = layer.features.filter(f => f.properties.tier === "high");
+        invalid.properties.score_calibrated = 1.1;
         tile.properties.calibrated = false;
         delete tile.properties.score_calibrated;
         return route.fulfill({ json: layer });
@@ -143,12 +144,12 @@ test("map names unavailable layers and excludes them from the loaded count", asy
   assert.ok(await page.locator("#map").evaluate(el => el.getBoundingClientRect().top < innerHeight * 2 / 3));
 });
 
-test("an unscored tile never inherits its region's calibration badge", async t => {
+test("tiles with absent or invalid scores never inherit their region's calibration badge", async t => {
   const page = await offlinePage(t, { missingScore: true });
   await page.goto(origin + "/map/?region=cebu");
   await page.waitForFunction(() => !document.querySelector("#map-region").disabled);
   const flags = await page.evaluate(() => window.__solarMapPHMap.getSource("v11-high").serialize().data.features
     .filter(f => f.properties._region_slug === "cebu").map(f => f.properties._calibrated));
-  assert.equal(flags.filter(value => value === false).length, 1);
+  assert.equal(flags.filter(value => value === false).length, 2);
   assert.ok(flags.includes(true));
 });

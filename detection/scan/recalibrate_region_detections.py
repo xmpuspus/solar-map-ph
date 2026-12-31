@@ -68,7 +68,8 @@ def refresh_calibration_notes(regions: list[str]) -> None:
             or not collection["features"]
             or not all(
                 f["properties"].get("calibrated") is True
-                and isinstance(f["properties"].get("score_calibrated"), (int, float))
+                and type(f["properties"].get("score_calibrated")) in (int, float)
+                and 0 <= f["properties"]["score_calibrated"] <= 1
                 for f in collection["features"]
             )
         ):

@@ -32,6 +32,12 @@ def test_note_refresh_preserves_features_and_counts(tmp_path, monkeypatch):
     document["_meta"]["calibration_note"] = recalibrate.CALIBRATION_NOTE
     assert json.loads(cebu.read_text()) == document
 
+    for score in (1.1, -0.1, True, "0.9"):
+        document["features"][0]["properties"]["score_calibrated"] = score
+        cebu.write_text(json.dumps(document))
+        with pytest.raises(ValueError, match=cebu.name):
+            recalibrate.refresh_calibration_notes(["cebu"])
+    document["features"][0]["properties"]["score_calibrated"] = 0.87
     document["features"].append({"properties": {"calibrated": False}})
     cebu.write_text(json.dumps(document))
     with pytest.raises(ValueError, match=cebu.name):

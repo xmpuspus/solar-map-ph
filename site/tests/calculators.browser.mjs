@@ -432,7 +432,13 @@ test('regions preserve published counts, including zero, and calibration labels'
   for (const slug of ['cebu', 'davao', 'iloilo', 'cdo', 'legazpi', 'calabarzon', 'bacolod']) {
     const card = page.locator('[data-region=' + slug + ']');
     const meta = read('city_detection_counts_' + slug + '.json')._meta;
-    const counts = [meta.n_total_high, meta.n_total_candidate, meta.n_cities_with_detections].map(String);
+    const named = new Set(read('rooftop_solar_' + slug + '.geojson').features
+      .map(f => f.properties)
+      .filter(p => ['high', 'candidate'].includes(p.tier) && p.lgu_name && p.lgu_name !== '(outside mapped franchise LGUs)')
+      .map(p => p.lgu_name));
+    const counts = [meta.n_total_high, meta.n_total_candidate, named.size].map(String);
+    if (slug === 'iloilo') assert.deepEqual([...named].sort(), ['Iloilo City', 'Oton']);
+    if (slug === 'calabarzon') assert.equal(named.size, 8);
     await card.locator('dd[data-key]').last().filter({ hasText: counts[2] }).waitFor();
     assert.deepEqual(await card.locator('dd[data-key]').allTextContents(), counts);
     assert.match(await card.innerText(), ['cebu', 'iloilo', 'calabarzon'].includes(slug)

@@ -76,7 +76,7 @@ const count = (value: number | undefined) => value?.toLocaleString("en-PH") ?? "
       </table>
     </div>
     <p class="text-xs text-ink-500 leading-relaxed mt-3 max-w-prose">
-      High tier and candidate are the two tiers counted on the map. The below-tier column counts only lower-scoring tiles retained in the published file.
+      High tier and candidate are the two tiers counted on the map. The below-tier column counts only lower-scoring tiles retained in the published file. The area details below count named cities and municipalities (LGUs) with high-tier or candidate tiles. Tiles outside mapped LGUs still contribute to tile totals.
       High scores in areas without local calibration are candidates for review. Use the counts to understand the survey's coverage and review workload. Different scan extents and calibration prevent comparisons of adoption rates.
     </p>
   </section>
@@ -109,8 +109,8 @@ const count = (value: number | undefined) => value?.toLocaleString("en-PH") ?? "
             <dd class="text-right font-mono tabular-nums text-ink-900" data-key="n_total_high">Unavailable</dd>
             <dt class="text-ink-500">Candidate-tier tiles</dt>
             <dd class="text-right font-mono tabular-nums text-ink-700" data-key="n_total_candidate">Unavailable</dd>
-            <dt class="text-ink-500">LGUs with detections</dt>
-            <dd class="text-right font-mono tabular-nums text-ink-900" data-key="n_cities_with_detections">Unavailable</dd>
+            <dt class="text-ink-500">Named LGUs with high-tier or candidate tiles</dt>
+            <dd class="text-right font-mono tabular-nums text-ink-900" data-key="mappedLgus">Unavailable</dd>
             <dt class="text-ink-500">Served LGUs in franchise</dt>
             <dd class="text-right text-ink-700">{r.served_lgus.length}</dd>
             <dt class="text-ink-500">Calibration</dt>
@@ -153,8 +153,17 @@ const count = (value: number | undefined) => value?.toLocaleString("en-PH") ?? "
 
       let meta: Record<string, unknown> | undefined;
       try {
-        const published = JSON.parse(body)?._meta;
-        if (published?.region === slug) meta = published;
+        const { _meta: published, rows } = JSON.parse(body);
+        if (published?.region === slug) {
+          const validRows = Array.isArray(rows) && rows.every(row =>
+            typeof row?.name === "string" && row.name.trim() &&
+            Number.isSafeInteger(row.n_high) && row.n_high >= 0 &&
+            Number.isSafeInteger(row.n_candidate) && row.n_candidate >= 0);
+          const mappedLgus = validRows ? new Set(rows
+            .filter(row => !row.name.startsWith("(") && (row.n_high || row.n_candidate))
+            .map(row => row.name)).size : undefined;
+          meta = { ...published, mappedLgus };
+        }
       } catch {
         // Unreadable JSON has no usable metadata.
       }
