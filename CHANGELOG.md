@@ -4,6 +4,7 @@ All notable changes to SolarMap.PH are documented here. The format follows [Keep
 
 ## [Unreleased]
 
+- Link quote comparisons and city estimates to the safety checklist and the official DOE Solar PV Installer Registry.
 - Improve keyboard access, address suggestions, mobile quote errors, survey navigation and diagrams. Direct private removal requests to email.
 - Compare two solar quotes with monthly sunlight, daytime use, dated utility examples and optional export credits. Print a brief or download both monthly series.
 - Use billed kWh to limit peso estimates and apply the same roof-space calculation to mapped and entered areas.
