@@ -11,7 +11,7 @@ All geometry is in EPSG:4326 (WGS84). All distances are meters unless noted.
 - `solar-climate.json` has daily horizontal irradiation for each calendar month (January through December in kWh/m²/day). Each representative point includes its NASA POWER URL. The top level records API version, source, period, units and retrieval date.
 - `utility-examples.json` has selected Philippine DOE Portal residential rate examples in PHP/kWh. Check `as_of` on every row. Missing months do not imply zero rates. Check the household bill for the serving utility.
 - `tariff.json` v2 keeps the Meralco benchmark, install price examples and separate net-metering reference. The yield block now supplies `performance_percent`. The site calculates kWh/kWp/year from the monthly sunlight series instead of storing the old annual constant.
-- The build generates `/data/regional-survey.csv` from the eight rooftop GeoJSON files. A tile has one published tier. The map counts `high` and `candidate` tiles and omits `low_confidence` records. The status field marks incomplete scans as `partial`. An `unavailable` row leaves counts empty. `generated_utc` dates the file. Imagery dates vary.
+- The build generates `/data/regional-survey.csv` from the eight rooftop GeoJSON files. A tile has one published tier. The headline count includes `high` and `candidate` tiles. The map shows `low_confidence` records as faint points at zoom 9 and above. The status field marks incomplete scans as `partial`. An `unavailable` row leaves counts empty. `generated_utc` dates the file, and imagery dates vary.
 
 ## Files
 

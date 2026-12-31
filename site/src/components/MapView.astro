@@ -398,7 +398,8 @@ import { surveyRegions } from "../data/region-definitions";
         f.properties._region_slug = slug;
         f.properties._region_display = name;
         f.properties._v11 = true;
-        f.properties._calibrated = fc._meta.calibrated === true;
+        f.properties._calibrated = fc._meta.calibrated === true &&
+          f.properties.calibrated === true && Number.isFinite(f.properties.score_calibrated);
         const tier = f.properties.tier;
         if (tier === "low_confidence") v11Low.features.push(f);
         else if (tier === "high") v11High.features.push(f);

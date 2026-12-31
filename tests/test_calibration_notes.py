@@ -31,3 +31,15 @@ def test_note_refresh_preserves_features_and_counts(tmp_path, monkeypatch):
     recalibrate.refresh_calibration_notes(["cebu"])
     document["_meta"]["calibration_note"] = recalibrate.CALIBRATION_NOTE
     assert json.loads(cebu.read_text()) == document
+
+    document["features"].append({"properties": {"calibrated": False}})
+    cebu.write_text(json.dumps(document))
+    with pytest.raises(ValueError, match=cebu.name):
+        recalibrate.refresh_calibration_notes(["cebu"])
+
+
+def test_partial_scores_stop_recalibration_before_publication():
+    recalibrate.require_complete_scores("cebu", 2, {0: 0.8, 1: 0.0})
+    for scores in ({0: 0.9}, {0: 0.9, 1: float("nan")}, {0: 0.9, 1: 1.1}):
+        with pytest.raises(ValueError, match="incomplete calibration"):
+            recalibrate.require_complete_scores("cebu", 2, scores)

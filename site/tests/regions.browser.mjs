@@ -20,7 +20,7 @@ before(async () => {
 });
 after(async () => browser?.close());
 
-async function offlinePage(t, { mobile = false, failedRegion = "", javaScriptEnabled = true } = {}) {
+async function offlinePage(t, { mobile = false, failedRegion = "", missingScore = false, javaScriptEnabled = true } = {}) {
   const page = await browser.newPage({
     viewport: mobile ? { width: 375, height: 812 } : { width: 1340, height: 920 },
     offline: true,
@@ -37,6 +37,13 @@ async function offlinePage(t, { mobile = false, failedRegion = "", javaScriptEna
   await page.route("**/*", async route => {
     const path = new URL(route.request().url());
     if (path.origin === origin) {
+      if (missingScore && path.pathname === "/data/rooftop_solar_cebu.geojson") {
+        const layer = source("cebu");
+        const tile = layer.features.find(f => f.properties.tier === "high");
+        tile.properties.calibrated = false;
+        delete tile.properties.score_calibrated;
+        return route.fulfill({ json: layer });
+      }
       if (path.pathname === `/data/rooftop_solar_${failedRegion}.geojson`) return route.fulfill({ status: 503 });
       if (/^\/(?:map|regions)\/$/.test(path.pathname)) return route.fulfill({ path: `dist${path.pathname}index.html` });
       if (path.pathname === "/favicon.svg") return route.fulfill({ status: 204 });
@@ -134,4 +141,14 @@ test("map names unavailable layers and excludes them from the loaded count", asy
   // Keep at least a third of the first screen available to the map, even
   // when the failed-layer notice wraps on a narrow phone.
   assert.ok(await page.locator("#map").evaluate(el => el.getBoundingClientRect().top < innerHeight * 2 / 3));
+});
+
+test("an unscored tile never inherits its region's calibration badge", async t => {
+  const page = await offlinePage(t, { missingScore: true });
+  await page.goto(origin + "/map/?region=cebu");
+  await page.waitForFunction(() => !document.querySelector("#map-region").disabled);
+  const flags = await page.evaluate(() => window.__solarMapPHMap.getSource("v11-high").serialize().data.features
+    .filter(f => f.properties._region_slug === "cebu").map(f => f.properties._calibrated));
+  assert.equal(flags.filter(value => value === false).length, 1);
+  assert.ok(flags.includes(true));
 });

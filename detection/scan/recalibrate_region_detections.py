@@ -65,7 +65,8 @@ def refresh_calibration_notes(regions: list[str]) -> None:
             meta.get("region") != slug
             or meta.get("calibrated") is not True
             or not meta.get("calibration", "").startswith("Per-domain Platt (clf_v5,")
-            or not any(
+            or not collection["features"]
+            or not all(
                 f["properties"].get("calibrated") is True
                 and isinstance(f["properties"].get("score_calibrated"), (int, float))
                 for f in collection["features"]
@@ -81,6 +82,12 @@ def refresh_calibration_notes(regions: list[str]) -> None:
     for path, updated in updates:
         path.write_text(updated, encoding="utf-8")
         print(f"[recal] refreshed calibration note: {path.name}")
+
+
+def require_complete_scores(region: str, count: int, scores: dict[int, float]) -> None:
+    """Keep the last published region intact if a cached tile could not be scored."""
+    if not count or any(i not in scores or not 0 <= scores[i] <= 1 for i in range(count)):
+        raise ValueError(f"{region}: incomplete calibration. Check cached images before publishing.")
 
 
 def main() -> int:
@@ -143,12 +150,9 @@ def main() -> int:
             for j, fi in enumerate(idx_with_tile):
                 cal_scores[fi] = float(pc[j])
 
+        require_complete_scores(slug, len(feats), cal_scores)
         tiers = {"high": 0, "candidate": 0, "low_confidence": 0}
         for i, f in enumerate(feats):
-            if i not in cal_scores:
-                # Tile missing from cache: cannot calibrate honestly; mark it.
-                f["properties"]["calibrated"] = False
-                continue
             sc = round(cal_scores[i], 4)
             f["properties"]["score_calibrated"] = sc
             f["properties"]["calibrated"] = True
@@ -162,8 +166,7 @@ def main() -> int:
             f"Calibrated scores on the clf_v4-selected detection set "
             f"(precision calibrated; recall clf_v4-bounded, no re-scan)."
         )
-        if cal_scores:
-            gj["_meta"]["calibration_note"] = CALIBRATION_NOTE
+        gj["_meta"]["calibration_note"] = CALIBRATION_NOTE
         gj["_meta"]["calibrated"] = True
         gj["_meta"]["n_high_confidence"] = tiers["high"]
         gj["_meta"]["n_candidate"] = tiers["candidate"]
