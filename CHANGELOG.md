@@ -4,6 +4,7 @@ All notable changes to SolarMap.PH are documented here. The format follows [Keep
 
 ## [Unreleased]
 
+- Clear the export rate when switching utilities or switching to or from a custom rate, even when export credits are off.
 - Show first-year bill reductions without export credits alongside the quote comparison and flag when recovering the extra cost depends on those credits.
 - Link quote comparisons and city estimates to the safety checklist and the official DOE Solar PV Installer Registry.
 - Improve keyboard access, address suggestions, mobile quote errors, survey navigation and diagrams. Direct private removal requests to email.

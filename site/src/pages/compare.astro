@@ -46,6 +46,7 @@ const metrics = [
           </select>
         </label>
         <p id="rate-date" class="note"></p>
+        <p id="credit-reset" class="note" role="status"></p>
         <div class="pair">
           <label>Rate (₱/kWh)<input id="rate" required type="number" inputmode="decimal" min="0.01" max="100" step="any" value={electricityRate.php_per_kwh} /></label>
           <label>Roof area (m²)<input id="area" type="number" inputmode="decimal" min="0.1" max="1000000" step="any" placeholder="Optional" /></label>

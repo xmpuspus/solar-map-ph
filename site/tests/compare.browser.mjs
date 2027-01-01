@@ -154,3 +154,71 @@ test("compare household use without approved export credits on mobile and in pri
   await page.click("#reset");
   assert.equal(await note.isVisible(), false);
 });
+
+for (const enabled of [true, false]) {
+  test(`utility switch clears a ${enabled ? "visible" : "hidden"} export rate`, async t => {
+    const page = await comparisonPage(t);
+    await page.goto("http://localhost/compare/");
+    await page.waitForSelector("#comparison");
+    await page.click("#advanced summary");
+    await page.check("#export");
+    await page.fill("#credit", "5");
+    if (!enabled) await page.uncheck("#export");
+    await page.click("#advanced summary");
+    const negros = await page.locator("#utility option").filter({ hasText: "Negros Power" }).getAttribute("value");
+    await page.selectOption("#utility", negros);
+    console.log("After utility switch", await page.inputValue("#credit"), await page.innerText("#problem"),
+      await page.isVisible("#comparison") ? await page.innerText("#difference") : "Results hidden");
+    assert.equal(await page.inputValue("#credit"), "");
+    assert.equal(await page.isChecked("#export"), enabled);
+    assert.match(await page.innerText("#credit-reset"), /export rate cleared/i);
+    if (!enabled) {
+      assert.ok(await page.isDisabled("#credit"));
+      assert.ok(await page.isVisible("#comparison"));
+      assert.deepEqual(await page.locator('[data-metric="credited"] td').allTextContents(), ["₱0", "₱0"]);
+      await page.click("#advanced summary");
+      await page.check("#export");
+    }
+    assert.ok(await page.isVisible("#credit-error"));
+    assert.ok(await page.isHidden("#comparison"));
+    assert.ok(await page.isDisabled("#csv"));
+    assert.ok(await page.isDisabled("#print"));
+    await page.fill("#credit", "4");
+    assert.ok(await page.isVisible("#comparison"));
+    assert.ok(await page.isEnabled("#print"));
+    assert.equal(await page.innerText("#credit-reset"), "");
+    const download = page.waitForEvent("download");
+    await page.click("#csv");
+    const rows = readFileSync(await (await download).path(), "utf8").trim().split(/\r?\n/).slice(1);
+    assert.equal(rows.length, 24);
+    for (const row of rows) assert.match(row, /"Negros Power[^"]*",50,4,/);
+  });
+}
+
+test("utility switch includes custom mode but preserves same-supplier edits", async t => {
+  const page = await comparisonPage(t);
+  await page.goto("http://localhost/compare/");
+  await page.click("#advanced summary");
+  await page.check("#export");
+  await page.fill("#credit", "5");
+  await page.fill("#bill", "6100");
+  await page.selectOption("#sun", "cebu");
+  await page.uncheck("#export");
+  await page.check("#export");
+  assert.equal(await page.inputValue("#credit"), "5");
+  await page.fill("#rate", "12");
+  assert.equal(await page.inputValue("#utility"), "manual");
+  assert.equal(await page.inputValue("#credit"), "");
+  await page.fill("#credit", "3");
+  await page.fill("#rate", "13");
+  assert.equal(await page.inputValue("#credit"), "3");
+  await page.selectOption("#utility", "0");
+  assert.equal(await page.inputValue("#credit"), "");
+  await page.fill("#credit", "4");
+  await page.selectOption("#utility", "manual");
+  assert.equal(await page.inputValue("#credit"), "");
+  await page.click("#reset");
+  assert.equal(await page.innerText("#credit-reset"), "");
+  assert.ok(await page.isVisible("#comparison"));
+  assert.equal(await page.isChecked("#export"), false);
+});

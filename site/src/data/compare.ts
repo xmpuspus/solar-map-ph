@@ -5,6 +5,7 @@ const input = (id: string) => el(id) as HTMLInputElement;
 const select = (id: string) => el(id) as HTMLSelectElement;
 const form = el("compare-form") as HTMLFormElement;
 const utility = select("utility");
+let previousUtility = utility.value;
 const sun = select("sun");
 const number = (value: number) => Math.round(value).toLocaleString("en-PH");
 const pesos = (value: number) => "₱" + number(value);
@@ -60,7 +61,17 @@ function calculate() {
   results.hidden = true;
   buttons.forEach(btn => btn.disabled = true);
   const exportsOn = input("export").checked;
-  input("credit").disabled = !exportsOn;
+  const credit = input("credit");
+  if (utility.value !== previousUtility) {
+    previousUtility = utility.value;
+    // A hidden export rate still belongs to the previous utility.
+    if (credit.value || credit.validity.badInput) {
+      credit.value = "";
+      el("credit-reset").textContent = "Export rate cleared after switching rate sources. Confirm the rate with your utility.";
+      if (exportsOn) advanced.open = true;
+    }
+  }
+  credit.disabled = !exportsOn;
   el("credit-field").hidden = !exportsOn;
   el("export-note").textContent = exportsOn
     ? "Uses your credit rate for surplus up to each month’s remaining bill. Excludes carryover and cash payments."
@@ -161,10 +172,16 @@ form.addEventListener("input", e => {
     input("rate").value = utility.selectedOptions[0].dataset.rate ?? "";
   } else if (e.target === input("rate")) {
     utility.value = "manual";
+  } else if (e.target === input("credit")) {
+    el("credit-reset").textContent = "";
   }
   refresh();
 });
-el("reset").addEventListener("click", () => { form.reset(); refresh(); });
+el("reset").addEventListener("click", () => {
+  form.reset();
+  el("credit-reset").textContent = "";
+  refresh();
+});
 el("print").addEventListener("click", () => window.print());
 el("csv").addEventListener("click", () => {
   if (!csv) return;
