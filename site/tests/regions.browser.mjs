@@ -153,3 +153,68 @@ test("tiles with absent or invalid scores never inherit their region's calibrati
   assert.equal(flags.filter(value => value === false).length, 2);
   assert.ok(flags.includes(true));
 });
+
+test("rendered Cebu high tier stays selectable across a basemap theme change", async t => {
+  const page = await offlinePage(t);
+  await page.goto(origin + "/map/?region=cebu");
+  await page.waitForFunction(() => !document.querySelector("#map-region").disabled);
+  const tile = source("cebu").features.find(f => f.properties.tier === "high" && f.properties.calibrated);
+  const center = tile.geometry.coordinates;
+  // Separate nearby dots before testing the actual pointer target.
+  await page.evaluate(center => { window.__solarMapPHMap.jumpTo({ center, zoom: 16 }); }, center);
+  const attribution = page.locator("#map .maplibregl-ctrl-attrib-inner");
+  for (const theme of ["light", "dark"]) {
+    await page.locator("[data-theme-toggle]:visible").click();
+    await page.waitForFunction(({ theme, center }) => {
+      const map = window.__solarMapPHMap;
+      return document.documentElement.dataset.theme === theme && map.loaded() &&
+        (map.getPaintProperty("osm", "raster-brightness-max") < 1) === (theme === "dark") &&
+        map.queryRenderedFeatures(map.project(center), { layers: ["v11-high-dots"] })
+          .some(f => f.properties._region_slug === "cebu");
+    }, { theme, center });
+    await attribution.waitFor();
+    assert.match(await attribution.innerText(), /OpenStreetMap contributors/);
+    const position = await page.evaluate(center => {
+      const { x, y } = window.__solarMapPHMap.project(center);
+      return { x, y };
+    }, center);
+    await page.locator("#map canvas").click({ position });
+    await page.locator("#detection-detail").waitFor();
+    assert.match(await page.innerText("#det-headline"), /Image tile in .*Cebu/i);
+    assert.equal(await page.innerText("#det-tier-badge"), "CALIBRATED HIGH TIER");
+    assert.equal(await page.innerText("#det-score"), tile.properties.score_calibrated.toFixed(2) + " (local calibration)");
+    await page.click("#det-back");
+    assert.ok(await page.isHidden("#detection-detail"));
+  }
+});
+
+test("a pointer hit on a rendered NCR footprint opens a building detail", async t => {
+  const page = await offlinePage(t);
+  await page.goto(origin + "/map/?region=ncr");
+  await page.waitForFunction(() => !document.querySelector("#map-region").disabled);
+  const buildings = JSON.parse(readFileSync("dist/data/per_building_solar_ncr.geojson", "utf8"));
+  const large = buildings.features.filter(f => f.geometry.type === "Polygon")
+    .sort((a, b) => b.properties.panel_area_m2 - a.properties.panel_area_m2)[0];
+  await page.evaluate(ring => {
+    const xs = ring.map(p => p[0]), ys = ring.map(p => p[1]);
+    window.__solarMapPHMap.fitBounds([[Math.min(...xs), Math.min(...ys)], [Math.max(...xs), Math.max(...ys)]],
+      { animate: false, maxZoom: 19 });
+  }, large.geometry.coordinates[0]);
+  // The bounding box center can be outside a concave footprint. Find a fill
+  // hit away from dots, which have their own handlers and also open cards.
+  const hit = await page.waitForFunction(() => {
+    const map = window.__solarMapPHMap;
+    if (!map.loaded()) return false;
+    const { clientWidth: w, clientHeight: h } = map.getCanvas();
+    const layers = ["buildings-fill", "high-dots", "orphan-rings"];
+    const fractions = [0.5, 0.4, 0.6, 0.3, 0.7];
+    for (const fx of fractions) for (const fy of fractions) {
+      const x = Math.round(w * fx), y = Math.round(h * fy);
+      const top = map.queryRenderedFeatures([x, y], { layers })[0];
+      if (top?.layer.id === "buildings-fill") return { x, y };
+    }
+  });
+  await page.locator("#map canvas").click({ position: await hit.jsonValue() });
+  await page.locator("#detection-detail").waitFor();
+  assert.match(await page.innerText("#det-headline"), / roof$/);
+});
